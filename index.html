@@ -168,7 +168,7 @@
           </div>
           <div>
             <h3 class="text-base font-bold leading-tight">Đồng bộ & Quyền truy cập</h3>
-            <p class="text-xs text-indigo-100">Nhập mã PIN để mở khóa thao tác theo cụm quản lý</p>
+            <p class="text-xs text-indigo-100">Đăng nhập để nhập số liệu theo cụm quản lý</p>
           </div>
         </div>
         <button type="button" id="btn-close-cloud-modal" class="p-1.5 rounded-lg hover:bg-white/20 transition cursor-pointer">
@@ -182,13 +182,14 @@
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p class="text-xs font-bold text-slate-500 uppercase">Trạng thái hiện tại</p>
-              <p id="cloud-role-label" class="text-sm font-extrabold text-slate-900 mt-0.5">Chưa nhập PIN (Khung nhập liệu đang ẩn)</p>
+              <p id="cloud-role-label" class="text-sm font-extrabold text-slate-900 mt-0.5">Chưa đăng nhập (chỉ xem)</p>
             </div>
-            <button type="button" id="btn-lock-readonly" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer">Khóa / Thoát PIN</button>
+            <button type="button" id="btn-lock-readonly" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer">Đăng xuất</button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <input type="password" id="cloud-pin-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Nhập mã PIN" class="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono outline-none bg-white focus:ring-2 focus:ring-indigo-500" />
-            <button type="button" id="btn-unlock-edit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition cursor-pointer">Xác nhận PIN</button>
+            <input type="email" id="cloud-email-input" autocapitalize="off" placeholder="Email, ví dụ admin@luongtai.xn" class="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none bg-white focus:ring-2 focus:ring-indigo-500" />
+            <input type="password" id="cloud-pin-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Mật khẩu" class="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono outline-none bg-white focus:ring-2 focus:ring-indigo-500" />
+            <button type="button" id="btn-unlock-edit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition cursor-pointer">Đăng nhập</button>
           </div>
 
         </div>
@@ -220,7 +221,7 @@
 
           <div class="space-y-3 border-t border-slate-100 pt-3">
             <h4 class="text-sm font-bold text-slate-800">Cấu hình đồng bộ & Sao lưu (Admin)</h4>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="hidden">
               <div>
                 <label class="block text-xs font-semibold text-slate-600 mb-1">Mã phòng / Đơn vị (Doc ID)</label>
                 <input type="text" id="cloud-room-id" value="luongtai_main" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm outline-none" />
@@ -231,11 +232,11 @@
               </div>
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Cấu hình đám mây (JSON config - tùy chọn)</label>
-              <textarea id="cloud-firebase-json" rows="2" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs outline-none"></textarea>
+              <label class="block text-xs font-semibold text-slate-600 mb-1"></label>
+              <textarea hidden id="cloud-firebase-json" rows="2" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs outline-none"></textarea>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button type="button" id="btn-connect-cloud" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold transition cursor-pointer">
+              <button type="button" id="btn-connect-cloud" class="hidden items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold transition cursor-pointer">
                 <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                 <span>Lưu & Kết nối đồng bộ</span>
               </button>
@@ -1345,7 +1346,7 @@
         return false;
       }
       if (!cloudState.canEdit || cloudState.role === 'none') {
-        showToast(`Vui lòng nhập mã PIN hợp lệ tại "Đồng bộ & Quyền" để ${actionLabel}.`, 'error');
+        showToast(`Vui lòng đăng nhập tại "Đồng bộ & Quyền" để ${actionLabel}.`, 'error');
         return false;
       }
       return true;
@@ -1383,12 +1384,12 @@
         } else if (cloudState.role === 'guest') {
           roleLabel.textContent = `Khách (${cloudState.actor}) - Quyền chỉnh sửa`;
         } else {
-          roleLabel.textContent = 'Chưa nhập PIN (Khung nhập liệu đang ẩn)';
+          roleLabel.textContent = 'Chưa đăng nhập (chỉ xem)';
         }
       }
 
       if (statusBadge) {
-        const roleText = cloudState.role === 'admin' ? 'Admin' : (cloudState.role === 'guest' ? 'Khách' : 'Khóa PIN');
+        const roleText = cloudState.role === 'admin' ? 'Admin' : (cloudState.role === 'guest' ? 'Khách' : 'Chỉ xem');
         const modeText = cloudState.connected ? `Realtime: ${cloudState.roomId}` : 'Cục bộ';
         statusBadge.innerHTML = `<i data-lucide="${isAuthenticated ? 'shield-check' : 'lock'}" class="w-3.5 h-3.5 ${isAuthenticated ? 'text-emerald-300' : 'text-amber-300'}"></i><span>${modeText} • ${roleText}</span>`;
       }
@@ -1411,8 +1412,18 @@
     };
 
     const pushCloudSnapshot = (actionLabel = 'Cập nhật dữ liệu') => {
+      if (!fb || !fb.auth.currentUser || cloudState.role === 'none') return;
+      if (cloudPeriodKey !== getPeriodKey()) return;
+      if (!cloudReady) {
+        showToast('Chưa kết nối máy chủ, thay đổi CHƯA được đồng bộ.', 'error');
+        return;
+      }
+      if (!cloudDocExists && cloudState.role !== 'admin') {
+        showToast('Admin cần đăng nhập mở tháng này trước.', 'error');
+        return;
+      }
+      cloudDocExists = true;
       appendAuditLog(actionLabel);
-      if (!cloudState.connected || !window.__cloudDocRef || !window.__cloudSetDoc) return;
       const cfg = {
         month: document.getElementById('cfg-month').value,
         year: document.getElementById('cfg-year').value,
@@ -1435,106 +1446,131 @@
         updatedBy: cloudState.actor || 'Cán bộ trực',
         updatedAt: new Date().toISOString()
       };
-      window.__cloudSetDoc(window.__cloudDocRef, payload, { merge: true }).catch(err => {
+      fb.setDoc(window.__cloudDocRef, payload).catch(err => {
         console.error('Lỗi đẩy dữ liệu đám mây:', err);
         showToast('Không thể đồng bộ lên đám mây, dữ liệu vẫn lưu cục bộ.', 'error');
       });
     };
 
-    async function connectRealtimeCloud() {
-      const jsonStr = (cloudState.firebaseConfigJson || '').trim();
-      if (!jsonStr) {
-        cloudState.connected = false;
-        saveCloudMeta();
-        updateRoleUI();
-        return;
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAHZQqsONvVN9aJjY5ABJ2rWUCztjo6nsE",
+      authDomain: "dulieusodien.firebaseapp.com",
+      projectId: "dulieusodien",
+      storageBucket: "dulieusodien.firebasestorage.app",
+      messagingSenderId: "521631609353",
+      appId: "1:521631609353:web:d14be15582f70cb483fed8"
+    };
+    const EMAIL_DOMAIN = '@luongtai.xn';
+    let fb = null;            // các hàm và đối tượng Firebase
+    let cloudReady = false;   // đã nhận dữ liệu từ máy chủ cho tháng đang xem
+    let cloudDocExists = false;
+    let cloudPeriodKey = '';
+
+    const applyUser = (user) => {
+      const name = user && user.email && user.email.endsWith(EMAIL_DOMAIN) ? user.email.split('@')[0] : '';
+      const roleCfg = PIN_ROLES[name === 'admin' ? 'xinghiep' : name];
+      cloudState.role = roleCfg ? roleCfg.role : 'none';
+      cloudState.cluster = roleCfg ? roleCfg.cluster : 'ALL';
+      cloudState.canEdit = Boolean(roleCfg);
+      cloudState.actor = roleCfg ? roleCfg.actor : 'Chưa xác thực';
+      cloudState.inputVisible = Boolean(roleCfg) && roleCfg.role === 'admin';
+      const sel = document.getElementById('header-cluster-select');
+      if (roleCfg && sel) {
+        activeCluster = roleCfg.cluster;
+        sel.value = roleCfg.cluster;
+        document.getElementById('filter-commune').value = 'ALL';
       }
+      updateTableHeading();
+      populateSelects();
+      renderTable();
+      updateRoleUI();
+      initPeriodIfMissing();
+    };
+
+    // Tháng chưa có trên máy chủ: chỉ Admin được đưa dữ liệu của máy mình lên
+    const initPeriodIfMissing = () => {
+      if (cloudReady && !cloudDocExists && cloudState.role === 'admin') {
+        pushCloudSnapshot('Khởi tạo dữ liệu tháng');
+      }
+    };
+
+    const applyRemote = (remote) => {
+      isApplyingRemoteUpdate = true;
       try {
-        const fbConfig = JSON.parse(jsonStr);
-        const [{ initializeApp, getApps }, { getFirestore, doc, setDoc, onSnapshot }, { getAuth, signInAnonymously }] = await Promise.all([
-          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
-          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js'),
-          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js')
-        ]);
-
-        const app = getApps().length ? getApps()[0] : initializeApp(fbConfig);
-        const auth = getAuth(app);
-        await signInAnonymously(auth);
-        const db = getFirestore(app);
-        const docRef = doc(db, 'artifacts', 'luongtai_electric', 'public', 'data', 'reports', cloudState.roomId || 'luongtai_main');
-
-        if (typeof cloudUnsubscribe === 'function') cloudUnsubscribe();
-        window.__cloudDocRef = docRef;
-        window.__cloudSetDoc = setDoc;
-
-        cloudUnsubscribe = onSnapshot(docRef, (snap) => {
-          if (!snap.exists()) {
-            pushCloudSnapshot('Khởi tạo phòng dữ liệu dùng chung');
-            return;
-          }
-          const remote = snap.data();
-          if (remote.updatedAt && remote.updatedAt === cloudState.lastSyncAt) return;
-
-          isApplyingRemoteUpdate = true;
-          try {
-            if (Array.isArray(remote.stations) && remote.stations.length > 0) {
-              stations = remote.stations;
-              localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(stations));
-            }
-            if (remote.config) {
-              if (remote.config.month) document.getElementById('cfg-month').value = remote.config.month;
-              if (remote.config.year) document.getElementById('cfg-year').value = remote.config.year;
-              if (remote.config.day) document.getElementById('cfg-day').value = remote.config.day;
-              if (remote.config.creator) document.getElementById('cfg-creator').value = remote.config.creator;
-              if (remote.config.director) document.getElementById('cfg-director').value = remote.config.director;
-              localStorage.setItem(STORAGE_KEY_CFG, JSON.stringify(remote.config));
-            }
-            if (remote.prices) {
-              PRICE_BT = num(remote.prices.bt);
-              PRICE_CD = num(remote.prices.cd);
-              PRICE_TD = num(remote.prices.td);
-              VAT_ENABLED = Boolean(remote.prices.vatEnabled);
-              VAT_PERCENT = num(remote.prices.vatPercent);
-              applyPriceVars();
-              savePrices();
-            }
-            if (typeof remote.periodLocked === 'boolean') {
-              cloudState.periodLocked = remote.periodLocked;
-              const lockChk = document.getElementById('cloud-period-locked');
-              if (lockChk) lockChk.checked = cloudState.periodLocked;
-            }
-            if (Array.isArray(remote.logs)) {
-              auditLogs = remote.logs;
-              localStorage.setItem(STORAGE_KEY_LOGS, JSON.stringify(auditLogs.slice(0, 50)));
-              renderAuditLogs();
-            }
-            cloudState.lastSyncAt = remote.updatedAt || new Date().toISOString();
-            cloudState.connected = true;
-            saveCloudMeta();
-            populateSelects();
-            renderTable();
-            updateFormPreview();
-            updateRoleUI();
-            showToast(`Đã đồng bộ cập nhật mới từ ${remote.updatedBy || 'đồng nghiệp'}`, 'info');
-          } finally {
-            isApplyingRemoteUpdate = false;
-          }
-        }, (err) => {
-          console.error('Lỗi lắng nghe đám mây:', err);
-          cloudState.connected = false;
-          updateRoleUI();
-          showToast('Lỗi kết nối Realtime. Kiểm tra lại cấu hình JSON.', 'error');
-        });
-
-        cloudState.connected = true;
+        if (Array.isArray(remote.stations) && remote.stations.length > 0) {
+          stations = remote.stations;
+          localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(stations));
+          localStorage.setItem(getPeriodStorageKey(), JSON.stringify(stations));
+        }
+        if (remote.config) {
+          ['day', 'creator', 'director'].forEach(k => {
+            if (remote.config[k]) document.getElementById('cfg-' + k).value = remote.config[k];
+          });
+        }
+        if (remote.prices) {
+          PRICE_BT = num(remote.prices.bt);
+          PRICE_CD = num(remote.prices.cd);
+          PRICE_TD = num(remote.prices.td);
+          VAT_ENABLED = Boolean(remote.prices.vatEnabled);
+          VAT_PERCENT = num(remote.prices.vatPercent);
+          applyPriceVars();
+          savePrices();
+        }
+        cloudState.periodLocked = Boolean(remote.periodLocked);
+        const lockChk = document.getElementById('cloud-period-locked');
+        if (lockChk) lockChk.checked = cloudState.periodLocked;
+        if (Array.isArray(remote.logs)) {
+          auditLogs = remote.logs;
+          renderAuditLogs();
+        }
         saveCloudMeta();
+        populateSelects();
+        renderTable();
+        updateFormPreview();
         updateRoleUI();
-        showToast(`Đã kết nối đồng bộ Realtime phòng "${cloudState.roomId}"!`, 'success');
+      } finally {
+        isApplyingRemoteUpdate = false;
+      }
+    };
+
+    const subscribePeriod = () => {
+      if (!fb) return;
+      if (typeof cloudUnsubscribe === 'function') cloudUnsubscribe();
+      cloudReady = false;
+      cloudState.periodLocked = false;
+      cloudPeriodKey = getPeriodKey();
+      const docRef = fb.doc(fb.db, 'artifacts', 'luongtai_electric', 'public', 'data', 'reports', 'luongtai_main_' + cloudPeriodKey);
+      window.__cloudDocRef = docRef;
+      cloudUnsubscribe = fb.onSnapshot(docRef, { includeMetadataChanges: true }, (snap) => {
+        if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+        cloudReady = true;
+        cloudDocExists = snap.exists();
+        cloudState.connected = true;
+        if (cloudDocExists) applyRemote(snap.data());
+        else { updateRoleUI(); initPeriodIfMissing(); }
+      }, (err) => {
+        console.error('Lỗi lắng nghe đám mây:', err);
+        cloudState.connected = false;
+        updateRoleUI();
+        showToast('Không đọc được dữ liệu dùng chung. Kiểm tra Rules trên Firebase.', 'error');
+      });
+    };
+
+    async function connectRealtimeCloud() {
+      try {
+        const base = 'https://www.gstatic.com/firebasejs/11.6.1/';
+        const [appM, fsM, authM] = await Promise.all([
+          import(base + 'firebase-app.js'),
+          import(base + 'firebase-firestore.js'),
+          import(base + 'firebase-auth.js')
+        ]);
+        const app = appM.initializeApp(FIREBASE_CONFIG);
+        fb = { ...fsM, ...authM, db: fsM.getFirestore(app), auth: authM.getAuth(app) };
+        subscribePeriod();
+        fb.onAuthStateChanged(fb.auth, applyUser);
       } catch (err) {
         console.error('Lỗi khởi tạo đám mây:', err);
-        cloudState.connected = false;
-        updateRoleUI();
-        showToast('Cấu hình JSON không hợp lệ hoặc thiếu quyền truy cập.', 'error');
+        showToast('Không kết nối được máy chủ. Đang hiện số liệu lưu trên máy.', 'error');
       }
     }
 
@@ -2044,9 +2080,7 @@
       populateSelects();
       renderTable();
       updateFormPreview();
-      if (cloudState.firebaseConfigJson) {
-        connectRealtimeCloud();
-      }
+      connectRealtimeCloud();
 
       // Chọn nhanh trạm bơm từ dropdown
       document.getElementById('inp-quick-select').addEventListener('change', (e) => {
@@ -2487,33 +2521,17 @@
       document.getElementById('btn-open-cloud-modal').addEventListener('click', openCloudModal);
       document.getElementById('btn-close-cloud-modal').addEventListener('click', closeCloudModal);
 
-      document.getElementById('btn-unlock-edit').addEventListener('click', () => {
-        const enteredPin = document.getElementById('cloud-pin-input').value.trim().toLowerCase();
-        const roleCfg = PIN_ROLES[enteredPin];
-        if (!roleCfg) {
-          showToast('Mã PIN không hợp lệ!', 'error');
-          return;
+      document.getElementById('btn-unlock-edit').addEventListener('click', async () => {
+        const email = document.getElementById('cloud-email-input').value.trim().toLowerCase();
+        const password = document.getElementById('cloud-pin-input').value;
+        if (!fb) { showToast('Chưa kết nối máy chủ, thử lại sau vài giây.', 'error'); return; }
+        try {
+          await fb.signInWithEmailAndPassword(fb.auth, email, password);
+          document.getElementById('cloud-pin-input').value = '';
+          showToast('Đăng nhập thành công', 'success');
+        } catch (e) {
+          showToast('Sai email hoặc mật khẩu!', 'error');
         }
-        cloudState.pin = enteredPin;
-        cloudState.role = roleCfg.role;
-        cloudState.cluster = roleCfg.cluster || 'ALL';
-        cloudState.canEdit = true;
-        cloudState.actor = roleCfg.actor;
-        cloudState.inputVisible = (roleCfg.role === 'admin');
-
-        if (roleCfg.cluster && document.getElementById('header-cluster-select')) {
-          activeCluster = roleCfg.cluster;
-          document.getElementById('header-cluster-select').value = roleCfg.cluster;
-          document.getElementById('filter-commune').value = 'ALL';
-          updateTableHeading();
-          populateSelects();
-          renderTable();
-        }
-
-        saveCloudMeta();
-        updateRoleUI();
-        appendAuditLog(`Đăng nhập bằng PIN ${roleCfg.label}`);
-        showToast(`Xác thực thành công: ${roleCfg.label}`, 'success');
       });
 
       const guestEditBtn = document.getElementById('btn-guest-edit-now');
@@ -2529,16 +2547,9 @@
         });
       }
 
-      document.getElementById('btn-lock-readonly').addEventListener('click', () => {
-        cloudState.pin = '';
-        cloudState.role = 'none';
-        cloudState.cluster = 'ALL';
-        cloudState.canEdit = false;
-        cloudState.inputVisible = false;
-        cloudState.actor = 'Chưa xác thực';
-        saveCloudMeta();
-        updateRoleUI();
-        showToast('Đã khóa PIN và ẩn khung nhập liệu nhanh.', 'info');
+      document.getElementById('btn-lock-readonly').addEventListener('click', async () => {
+        if (fb) await fb.signOut(fb.auth);
+        showToast('Đã đăng xuất.', 'info');
       });
 
       document.getElementById('cloud-period-locked').addEventListener('change', (e) => {
@@ -2629,6 +2640,7 @@
         document.getElementById(id).addEventListener('change', () => {
           saveConfig();
           loadDataForCurrentPeriod(true);
+          subscribePeriod();
         });
       });
       ['cfg-day', 'cfg-creator', 'cfg-director'].forEach(id => {
@@ -2687,6 +2699,7 @@
         savePrices();
         updateFormPreview();
         renderTable();
+        pushCloudSnapshot('Cập nhật giá điện');
         closePriceModal();
         showToast('Đã lưu cài đặt giá điện mới và tính lại toàn bộ bảng!', 'success');
       });
