@@ -1,0 +1,2763 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Báo Cáo Điện TB Cục Bộ - XN KTCTTL Lương Tài</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- SheetJS with Styling support (xlsx-js-style) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eff6ff',
+              100: '#dbeafe',
+              200: '#bfdbfe',
+              300: '#93c5fd',
+              400: '#60a5fa',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              700: '#1e40af',
+              800: '#1e3a8a',
+              900: '#172554',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Tùy chỉnh thanh cuộn cho bảng dữ liệu */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+    /* Hiệu ứng nổi bật dòng khi đang sửa */
+    .editing-row {
+      background-color: #fef9c3 !important;
+      outline: 2px solid #eab308;
+    }
+    /* Cố định cột STT & Tên trạm khi cuộn ngang trên bảng lớn */
+    .sticky-col-1 {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+    .sticky-col-2 {
+      position: sticky;
+      left: 48px;
+      z-index: 10;
+    }
+    thead .sticky-col-1, thead .sticky-col-2 {
+      z-index: 30;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Toast thông báo (thay thế alert) -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Modal xác nhận (thay thế confirm) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 transform transition-all">
+      <div class="flex items-start gap-4">
+        <div class="p-3 rounded-full bg-red-100 text-red-600 shrink-0">
+          <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Xác nhận thao tác</h3>
+          <p id="confirm-message" class="text-sm text-slate-600 mt-1">Bạn có chắc chắn muốn thực hiện hành động này?</p>
+        </div>
+      </div>
+      <div class="mt-6 flex items-center justify-end gap-3">
+        <button id="confirm-cancel-btn" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition">Hủy bỏ</button>
+        <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-semibold text-white bg-red-600 hover:bg-red-700 transition shadow-sm">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-gradient-to-r from-brand-800 via-brand-700 to-brand-600 text-white shadow-lg sticky top-0 z-40">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="p-2.5 bg-white/15 backdrop-blur-md rounded-xl border border-white/20">
+          <i data-lucide="zap" class="w-6 h-6 text-yellow-300"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">
+            ĐIỆN TRẠM BƠM CỤC BỘ - LƯƠNG TÀI
+          </h1>
+          <p class="text-xs sm:text-sm text-blue-100 font-medium">
+            Xí nghiệp Khai thác Công trình Thủy lợi Lương Tài
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/15 border border-white/25 text-white">
+          <i data-lucide="layers" class="w-4 h-4 text-yellow-300 shrink-0"></i>
+          <select id="header-cluster-select" title="Chọn cụm quản lý" class="bg-transparent text-white text-xs sm:text-sm font-bold outline-none cursor-pointer pr-1">
+            <option value="ALL" class="text-slate-900">Xí nghiệp (Tất cả)</option>
+            <option value="NGOC_QUAN" class="text-slate-900">Cụm Ngọc Quan</option>
+            <option value="THUA" class="text-slate-900">Cụm Thứa</option>
+            <option value="VAN_DUONG" class="text-slate-900">Cụm Văn Dương</option>
+            <option value="MINH_TAN" class="text-slate-900">Cụm Minh Tân</option>
+            <option value="KENH_VANG" class="text-slate-900">Cụm Kênh Vàng</option>
+          </select>
+        </div>
+        <span id="sync-status-badge" title="Trạng thái đồng bộ dữ liệu dùng chung" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-semibold text-blue-50">
+          <i data-lucide="cloud" class="w-3.5 h-3.5 text-emerald-300"></i>
+          <span>Cục bộ (Offline)</span>
+        </span>
+        <button id="btn-open-cloud-modal" class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md border border-indigo-400 transition cursor-pointer">
+          <i data-lucide="cloud-cog" class="w-4 h-4"></i>
+          <span>Đồng bộ & Quyền</span>
+        </button>
+        <button id="btn-open-add-customer" class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md border border-sky-400 transition cursor-pointer">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i>
+          <span>Thêm mã KH</span>
+        </button>
+        <button id="btn-open-price-settings" class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md border border-amber-400 transition cursor-pointer">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+          <span>Cài đặt giá điện</span>
+        </button>
+        <button id="btn-export-excel" class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 active:scale-[0.98] text-white font-bold text-sm shadow-lg shadow-emerald-900/20 border border-emerald-400 transition cursor-pointer">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+          <span>Xuất Excel (.xlsx)</span>
+        </button>
+        <button id="btn-open-templates" title="Quản lý & thêm mẫu báo cáo mới" class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-medium text-xs sm:text-sm border border-white/20 transition cursor-pointer">
+          <i data-lucide="layout-template" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Thêm mẫu mới</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Modal Đồng bộ & Quyền (Đơn giản theo mã PIN) -->
+  <div id="cloud-settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 transform transition-all max-h-[90vh] flex flex-col">
+      <div class="bg-gradient-to-r from-indigo-700 to-brand-700 px-5 py-4 flex items-center justify-between text-white shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-white/15 rounded-xl">
+            <i data-lucide="key-round" class="w-5 h-5 text-indigo-200"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold leading-tight">Đồng bộ & Quyền truy cập</h3>
+            <p class="text-xs text-indigo-100">Nhập mã PIN để mở khóa thao tác theo cụm quản lý</p>
+          </div>
+        </div>
+        <button type="button" id="btn-close-cloud-modal" class="p-1.5 rounded-lg hover:bg-white/20 transition cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5 overflow-y-auto">
+        <!-- Form nhập PIN đơn giản -->
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="text-xs font-bold text-slate-500 uppercase">Trạng thái hiện tại</p>
+              <p id="cloud-role-label" class="text-sm font-extrabold text-slate-900 mt-0.5">Chưa nhập PIN (Khung nhập liệu đang ẩn)</p>
+            </div>
+            <button type="button" id="btn-lock-readonly" class="px-3 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold transition cursor-pointer">Khóa / Thoát PIN</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="password" id="cloud-pin-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Nhập mã PIN" class="flex-1 min-w-[220px] px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono outline-none bg-white focus:ring-2 focus:ring-indigo-500" />
+            <button type="button" id="btn-unlock-edit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition cursor-pointer">Xác nhận PIN</button>
+          </div>
+
+        </div>
+
+        <!-- Khu vực dành riêng cho PIN Khách: chỉ hiện nút chỉnh sửa -->
+        <div id="guest-pin-panel" class="hidden bg-emerald-50/70 border border-emerald-200 rounded-xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-bold text-emerald-900">Quyền Khách / Cụm đã xác thực</p>
+            <p class="text-xs text-emerald-700">Nhấn nút bên cạnh để mở khung "Nhập liệu nhanh trạm bơm" và chỉnh sửa.</p>
+          </div>
+          <button type="button" id="btn-guest-edit-now" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition cursor-pointer shrink-0">
+            <i data-lucide="edit-3" class="w-4 h-4"></i>
+            <span>Chỉnh sửa</span>
+          </button>
+        </div>
+
+        <!-- Khu vực dành riêng cho PIN Admin (xinghiep): hiện đầy đủ thông tin -->
+        <div id="admin-pin-panel" class="hidden space-y-4">
+          <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl border border-amber-200 bg-amber-50/60">
+            <div>
+              <p class="text-sm font-bold text-amber-900">Khóa kỳ báo cáo (Chốt số liệu)</p>
+              <p class="text-xs text-amber-700">Khi bật, mọi thao tác sửa/thêm/xóa trạm bơm sẽ bị chặn.</p>
+            </div>
+            <label class="inline-flex items-center gap-2 cursor-pointer shrink-0">
+              <input type="checkbox" id="cloud-period-locked" class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500" />
+              <span class="text-xs font-bold text-amber-900">Khóa kỳ</span>
+            </label>
+          </div>
+
+          <div class="space-y-3 border-t border-slate-100 pt-3">
+            <h4 class="text-sm font-bold text-slate-800">Cấu hình đồng bộ & Sao lưu (Admin)</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Mã phòng / Đơn vị (Doc ID)</label>
+                <input type="text" id="cloud-room-id" value="luongtai_main" class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs sm:text-sm outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Tên người thao tác</label>
+                <input type="text" id="cloud-actor-name" placeholder="VD: Quản trị Xí nghiệp" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm outline-none" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Cấu hình đám mây (JSON config - tùy chọn)</label>
+              <textarea id="cloud-firebase-json" rows="2" placeholder='{"apiKey":"...","authDomain":"...","projectId":"..."}' class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-xs outline-none"></textarea>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btn-connect-cloud" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold transition cursor-pointer">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                <span>Lưu & Kết nối đồng bộ</span>
+              </button>
+              <button type="button" id="btn-export-snapshot" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                <i data-lucide="download" class="w-4 h-4"></i>
+                <span>Tải bản sao JSON</span>
+              </button>
+              <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                <i data-lucide="upload" class="w-4 h-4"></i>
+                <span>Nạp JSON</span>
+                <input type="file" id="input-import-snapshot" accept=".json" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="space-y-2 border-t border-slate-100 pt-3">
+            <h4 class="text-sm font-bold text-slate-800">Nhật ký cập nhật gần đây (Audit Log)</h4>
+            <div id="audit-log-list" class="max-h-40 overflow-y-auto space-y-1.5 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+              <p class="text-slate-400">Chưa có ghi nhận thay đổi nào.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Quản lý & Thêm mẫu báo cáo mới -->
+  <div id="templates-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200 transform transition-all max-h-[90vh] flex flex-col">
+      <div class="bg-gradient-to-r from-brand-700 to-indigo-700 px-5 py-4 flex items-center justify-between text-white shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-white/15 rounded-xl">
+            <i data-lucide="layout-template" class="w-5 h-5 text-blue-100"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold leading-tight">Quản lý & Thêm mẫu mới</h3>
+            <p class="text-xs text-blue-100">Thêm mẫu mới từ thiết bị (.json, .xlsx) hoặc quản lý các mẫu đã lưu</p>
+          </div>
+        </div>
+        <button type="button" id="btn-close-templates-modal" class="p-1.5 rounded-lg hover:bg-white/20 transition cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5 overflow-y-auto">
+        <!-- Thêm mẫu mới từ thiết bị (.json / .xlsx / .xls) -->
+        <form id="add-template-form" class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+          <label class="block text-xs font-bold text-slate-700 uppercase">Thêm mẫu mới từ thiết bị</label>
+          <div class="space-y-2.5">
+            <input type="text" id="inp-template-name" placeholder="Tên mẫu (để trống sẽ lấy theo tên file)" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-brand-500 text-sm outline-none" />
+            <div class="flex items-center gap-2">
+              <label class="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border-2 border-dashed border-brand-300 bg-white hover:bg-brand-50 text-brand-700 font-semibold text-xs sm:text-sm cursor-pointer transition">
+                <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+                <span id="inp-template-file-label">Chọn file từ thiết bị (.json, .xlsx, .xls)</span>
+                <input type="file" id="inp-template-file" accept=".json,.xlsx,.xls" class="hidden" />
+              </label>
+              <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm transition cursor-pointer shrink-0">
+                <i data-lucide="plus" class="w-4 h-4"></i>
+                <span>Thêm mẫu</span>
+              </button>
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500">Hỗ trợ file bản sao <strong>.json</strong> hoặc bảng tính Excel <strong>.xlsx/.xls</strong> từ máy tính/điện thoại.</p>
+        </form>
+
+        <!-- Danh sách mẫu đã lưu -->
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold text-slate-600 uppercase">Danh sách mẫu có sẵn</h4>
+          <div id="templates-list" class="space-y-2 max-h-60 overflow-y-auto pr-1">
+            <!-- Render bằng JS -->
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end shrink-0">
+        <button type="button" id="btn-cancel-templates" class="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold text-xs sm:text-sm transition cursor-pointer">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Thêm Mới Mã Khách Hàng / Trạm Bơm -->
+  <div id="add-customer-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-slate-200 transform transition-all">
+      <div class="bg-gradient-to-r from-sky-700 to-brand-600 px-5 py-4 flex items-center justify-between text-white">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-white/15 rounded-xl">
+            <i data-lucide="user-plus" class="w-5 h-5 text-sky-200"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold leading-tight">Thêm mới Mã khách hàng / Trạm bơm</h3>
+            <p class="text-xs text-sky-100">Tự động lưu vào danh sách & cập nhật bảng tổng hợp</p>
+          </div>
+        </div>
+        <button type="button" id="btn-close-add-modal" class="p-1.5 rounded-lg hover:bg-white/20 transition cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="add-customer-form" class="p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Xã / Khu vực <span class="text-red-500">*</span></label>
+            <select id="add-group" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-sky-500 text-sm font-medium outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Hệ số nhân (HSN)</label>
+            <input type="number" id="add-multiplier" min="1" step="any" value="1" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white focus:ring-2 focus:ring-sky-500 text-sm font-bold text-right outline-none" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mã khách hàng (Mã KH) <span class="text-red-500">*</span></label>
+            <input type="text" id="add-makh" required placeholder="VD: PA22080999999" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 text-sm font-mono font-semibold outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Mã KH mới (nếu có)</label>
+            <input type="text" id="add-makh-new" placeholder="VD: PA22080800099999" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 text-sm font-mono outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Tên trạm bơm / Khách hàng <span class="text-red-500">*</span></label>
+          <input type="text" id="add-name" required placeholder="VD: Trạm bơm mới thôn A" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 text-sm font-semibold outline-none" />
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-1">
+          <div>
+            <label class="block text-xs font-bold text-blue-800 mb-1">Bình thường (kWh)</label>
+            <input type="number" id="add-bt" min="0" step="any" value="0" class="w-full px-3 py-2 rounded-xl border border-blue-200 bg-blue-50/40 focus:bg-white focus:ring-2 focus:ring-blue-500 text-sm font-bold text-right outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-rose-800 mb-1">Cao điểm (kWh)</label>
+            <input type="number" id="add-cd" min="0" step="any" value="0" class="w-full px-3 py-2 rounded-xl border border-rose-200 bg-rose-50/40 focus:bg-white focus:ring-2 focus:ring-rose-500 text-sm font-bold text-right outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-emerald-800 mb-1">Thấp điểm (kWh)</label>
+            <input type="number" id="add-td" min="0" step="any" value="0" class="w-full px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50/40 focus:bg-white focus:ring-2 focus:ring-emerald-500 text-sm font-bold text-right outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-amber-800 mb-1">Giờ bơm</label>
+            <input type="number" id="add-hours" min="0" step="any" value="0" class="w-full px-3 py-2 rounded-xl border border-amber-200 bg-amber-50/40 focus:bg-white focus:ring-2 focus:ring-amber-500 text-sm font-bold text-right outline-none" />
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" id="btn-cancel-add" class="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition cursor-pointer">Hủy bỏ</button>
+          <button type="submit" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs sm:text-sm shadow-sm transition cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            Thêm vào bảng
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Cài đặt giá điện 3 giá & VAT -->
+  <div id="price-settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200 transform transition-all">
+      <div class="bg-gradient-to-r from-amber-600 to-amber-500 px-5 py-4 flex items-center justify-between text-white">
+        <div class="flex items-center gap-2.5">
+          <div class="p-2 bg-white/15 rounded-xl">
+            <i data-lucide="settings" class="w-5 h-5 text-amber-100"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold leading-tight">Cài đặt giá điện 3 giá & VAT</h3>
+            <p class="text-xs text-amber-100">Tự động tính lại bảng tổng hợp & công thức Excel</p>
+          </div>
+        </div>
+        <button type="button" id="btn-close-price-modal" class="p-1.5 rounded-lg hover:bg-white/20 transition cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-blue-800 mb-1">Giá khung giờ Bình thường (đ/kWh)</label>
+          <input type="number" id="set-price-bt" min="0" step="any" class="w-full px-3 py-2.5 rounded-xl border border-blue-200 bg-blue-50/40 focus:bg-white focus:ring-2 focus:ring-blue-500 text-sm font-bold text-right outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-rose-800 mb-1">Giá khung giờ Cao điểm (đ/kWh)</label>
+          <input type="number" id="set-price-cd" min="0" step="any" class="w-full px-3 py-2.5 rounded-xl border border-rose-200 bg-rose-50/40 focus:bg-white focus:ring-2 focus:ring-rose-500 text-sm font-bold text-right outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-emerald-800 mb-1">Giá khung giờ Thấp điểm (đ/kWh)</label>
+          <input type="number" id="set-price-td" min="0" step="any" class="w-full px-3 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/40 focus:bg-white focus:ring-2 focus:ring-emerald-500 text-sm font-bold text-right outline-none" />
+        </div>
+
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+          <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" id="set-vat-enabled" class="w-4 h-4 rounded text-amber-600 focus:ring-amber-500" />
+            <span>Áp dụng thuế VAT</span>
+          </label>
+          <div class="flex items-center gap-1.5">
+            <input type="number" id="set-vat-percent" min="0" max="100" step="any" class="w-20 px-2.5 py-1.5 rounded-xl border border-slate-300 text-sm font-bold text-right outline-none" />
+            <span class="text-sm font-bold text-slate-600">%</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100">
+          <button type="button" id="btn-reset-prices" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs sm:text-sm transition cursor-pointer">Mặc định</button>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btn-cancel-prices" class="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm transition cursor-pointer">Hủy</button>
+            <button type="button" id="btn-save-prices" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs sm:text-sm shadow-sm transition cursor-pointer">Lưu cài đặt</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- 1. Cài đặt kỳ báo cáo -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+        <h2 class="text-sm sm:text-base font-bold text-brand-800 flex items-center gap-2">
+          <i data-lucide="calendar-cog" class="w-5 h-5 text-brand-600"></i>
+          Cài đặt kỳ báo cáo
+        </h2>
+        <span class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full font-medium">
+          Tự động lưu trình duyệt
+        </span>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Tháng báo cáo</label>
+          <select id="cfg-month" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm font-medium outline-none transition">
+            <option value="1">Tháng 01</option><option value="2">Tháng 02</option>
+            <option value="3">Tháng 03</option><option value="4">Tháng 04</option>
+            <option value="5">Tháng 05</option><option value="6">Tháng 06</option>
+            <option value="7">Tháng 07</option><option value="8">Tháng 08</option>
+            <option value="9">Tháng 09</option><option value="10" selected>Tháng 10</option>
+            <option value="11">Tháng 11</option><option value="12">Tháng 12</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Năm</label>
+          <input type="number" id="cfg-year" value="2026" min="2020" max="2099" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm font-medium outline-none transition" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Ngày lập biểu</label>
+          <input type="number" id="cfg-day" value="31" min="1" max="31" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm font-medium outline-none transition" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">Người lập biểu</label>
+          <input type="text" id="cfg-creator" value="Hán Văn Quý" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm font-medium outline-none transition" />
+        </div>
+        <div class="col-span-2 sm:col-span-1">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">PGĐ Xí nghiệp</label>
+          <input type="text" id="cfg-director" value="Lưu Xuân Kim" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-brand-500 focus:border-brand-500 text-sm font-medium outline-none transition" />
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. KPI Summary Cards -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center gap-3">
+        <div class="p-3 rounded-xl bg-blue-50 text-brand-600 shrink-0">
+          <i data-lucide="activity" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Tổng ĐB + AS (kWh)</p>
+          <p id="kpi-total-kwh" class="text-lg sm:text-xl font-extrabold text-slate-900 mt-0.5 truncate">0</p>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center gap-3">
+        <div class="p-3 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
+          <i data-lucide="banknote" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Tổng Tiền (VNĐ)</p>
+          <p id="kpi-total-money" class="text-lg sm:text-xl font-extrabold text-emerald-700 mt-0.5 truncate">0 đ</p>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center gap-3">
+        <div class="p-3 rounded-xl bg-indigo-50 text-indigo-600 shrink-0">
+          <i data-lucide="gauge" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Tỷ lệ Thấp điểm</p>
+          <p id="kpi-td-pct" class="text-lg sm:text-xl font-extrabold text-indigo-700 mt-0.5 truncate">0%</p>
+        </div>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center gap-3">
+        <div class="p-3 rounded-xl bg-amber-50 text-amber-600 shrink-0">
+          <i data-lucide="clock" class="w-5 h-5 sm:w-6 sm:h-6"></i>
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate">Tổng Giờ bơm / Trạm có điện</p>
+          <p id="kpi-hours-stations" class="text-lg sm:text-xl font-extrabold text-amber-700 mt-0.5 truncate">0h / 0</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Form Nhập Liệu Nhanh -->
+    <section id="input-section" class="hidden bg-white rounded-2xl shadow-sm border border-brand-200 overflow-hidden">
+      <div class="bg-brand-50 px-4 sm:px-5 py-3 border-b border-brand-100 flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm sm:text-base font-bold text-brand-900 flex items-center gap-2">
+          <i data-lucide="edit-3" class="w-5 h-5 text-brand-600"></i>
+          Nhập liệu nhanh trạm bơm
+          <span id="editing-badge" class="hidden text-xs font-bold bg-amber-100 text-amber-800 border border-amber-300 px-2 py-0.5 rounded-full">Đang sửa dòng</span>
+        </h2>
+        <button id="btn-toggle-extra" type="button" class="text-xs font-semibold text-brand-700 hover:text-brand-900 flex items-center gap-1 cursor-pointer">
+          <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+          <span id="toggle-extra-text">Mở rộng tùy chọn (AS, SLVC, CSPK, Ghi chú)</span>
+        </button>
+      </div>
+
+      <form id="entry-form" class="p-4 sm:p-5 space-y-4">
+        <input type="hidden" id="inp-id" value="" />
+
+        <!-- Tìm chọn nhanh -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-3 sm:gap-4">
+          <div class="md:col-span-5">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Chọn nhanh theo Mã KH hoặc Tên trạm bơm</label>
+            <select id="inp-quick-select" class="w-full px-3 py-2.5 rounded-xl border border-brand-300 bg-brand-50/40 focus:bg-white focus:ring-2 focus:ring-brand-500 text-sm font-medium outline-none transition">
+              <option value="">-- Tìm & chọn trạm bơm để nhập số liệu --</option>
+            </select>
+          </div>
+          <div class="md:col-span-3">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Mã khách hàng (Mã KH) <span class="text-red-500">*</span></label>
+            <input type="text" id="inp-makh" placeholder="VD: PA22080900240" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 text-sm font-mono font-medium outline-none transition" />
+          </div>
+          <div class="md:col-span-4">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tên trạm bơm <span class="text-red-500">*</span></label>
+            <input type="text" id="inp-name" placeholder="VD: Kim Thao 1" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 text-sm font-medium outline-none transition" />
+          </div>
+        </div>
+
+        <!-- Chỉ số điện -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Bình thường - BT (kWh)</label>
+            <input type="number" step="any" min="0" id="inp-bt" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 text-sm font-semibold text-right outline-none transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-rose-700 mb-1">Cao điểm - CD (kWh)</label>
+            <input type="number" step="any" min="0" id="inp-cd" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-rose-200 bg-rose-50/30 focus:bg-white focus:ring-2 focus:ring-rose-500 text-sm font-semibold text-right text-rose-700 outline-none transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-emerald-700 mb-1">Thấp điểm - TD (kWh)</label>
+            <input type="number" step="any" min="0" id="inp-td" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50/30 focus:bg-white focus:ring-2 focus:ring-emerald-500 text-sm font-semibold text-right text-emerald-700 outline-none transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-amber-700 mb-1">Số giờ bơm (giờ)</label>
+            <input type="number" step="any" min="0" id="inp-hours" placeholder="0" class="w-full px-3 py-2.5 rounded-xl border border-amber-200 bg-amber-50/30 focus:bg-white focus:ring-2 focus:ring-amber-500 text-sm font-semibold text-right text-amber-800 outline-none transition" />
+          </div>
+        </div>
+
+        <!-- Tùy chọn mở rộng -->
+        <div id="extra-fields" class="hidden grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 pt-3 border-t border-dashed border-slate-200">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Điện ánh sáng - AS (kWh)</label>
+            <input type="number" step="any" min="0" id="inp-as" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 text-sm text-right outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">SLVC (PK)</label>
+            <input type="number" step="any" min="0" id="inp-slvc" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 text-sm text-right outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tiền CSPK (VNĐ)</label>
+            <input type="number" step="any" min="0" id="inp-cspk" placeholder="0" class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 text-sm text-right outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ghi chú</label>
+            <input type="text" id="inp-note" placeholder="Ghi chú thêm..." class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:ring-2 focus:ring-brand-500 text-sm outline-none" />
+          </div>
+        </div>
+
+        <!-- Xem trước tự động tính toán -->
+        <div class="bg-slate-50 rounded-xl p-3 sm:p-4 border border-slate-200 grid grid-cols-2 sm:grid-cols-5 gap-3 text-center">
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-500 uppercase">Tổng kWh (BT+CD+TD)</span>
+            <span id="prev-total-kwh" class="text-sm sm:text-base font-extrabold text-brand-700">0</span>
+          </div>
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-500 uppercase">Tỷ lệ Thấp điểm</span>
+            <span id="prev-td-pct" class="text-sm sm:text-base font-extrabold text-emerald-600">0.0%</span>
+          </div>
+          <div>
+            <span id="prev-money-db-label" class="block text-[11px] font-semibold text-slate-500 uppercase">Tiền ĐB + AS (VAT 8%)</span>
+            <span id="prev-money-db" class="text-sm sm:text-base font-extrabold text-slate-800">0 đ</span>
+          </div>
+          <div>
+            <span class="block text-[11px] font-semibold text-slate-500 uppercase">Tổng Tiền</span>
+            <span id="prev-money-total" class="text-sm sm:text-base font-extrabold text-emerald-700">0 đ</span>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <span class="block text-[11px] font-semibold text-slate-500 uppercase">CS Bình quân (kW)</span>
+            <span id="prev-csbq" class="text-sm sm:text-base font-extrabold text-amber-700">0.00</span>
+          </div>
+        </div>
+
+        <!-- Các nút thao tác -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 active:scale-[0.98] text-white font-bold text-sm shadow-md shadow-brand-600/20 transition cursor-pointer">
+              <i data-lucide="save" class="w-4 h-4"></i>
+              <span>Lưu / Cập nhật vào bảng</span>
+            </button>
+            <button type="button" id="btn-reset-form" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition cursor-pointer">
+              <i data-lucide="eraser" class="w-4 h-4"></i>
+              <span>Làm mới</span>
+            </button>
+          </div>
+          <button type="button" id="btn-clear-month" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-semibold text-sm transition cursor-pointer">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            <span>Xóa số liệu tháng</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- 4. Bảng Tổng Hợp Dữ Liệu -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+      <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+        <div>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="table-2" class="w-5 h-5 text-brand-600"></i>
+            <span id="table-heading-title">Bảng Tổng hợp sử dụng điện (15 xã / khu vực) - Tháng 10/2026</span>
+          </h2>
+          <p class="text-xs text-slate-500 mt-0.5">Nhấn nút <strong>Sửa</strong> trên từng dòng để nạp số liệu lên form nhập liệu.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <div class="relative flex-1 sm:w-64">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="filter-search" placeholder="Tìm tên trạm, mã KH..." class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-brand-500 outline-none bg-white" />
+          </div>
+          <select id="filter-commune" class="px-3 py-2 rounded-xl border border-slate-300 text-sm font-medium bg-white focus:ring-2 focus:ring-brand-500 outline-none max-w-[200px]">
+            <option value="ALL">Tất cả 15 xã / khu vực</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Banner khi đang hiển thị theo mẫu tải lên từ thiết bị -->
+      <div id="custom-template-banner" class="hidden px-4 py-2.5 bg-indigo-50 border-b border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 text-indigo-900 font-semibold">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-indigo-600"></i>
+          <span>Đang hiển thị đúng định dạng, công thức & bố cục của mẫu: <strong id="custom-template-banner-name"></strong></span>
+        </div>
+        <button type="button" id="btn-exit-custom-template" class="px-3 py-1 rounded-lg bg-white border border-indigo-300 hover:bg-indigo-100 text-indigo-800 font-bold transition cursor-pointer">
+          Quay lại bảng mặc định
+        </button>
+      </div>
+
+      <!-- Khung hiển thị giữ nguyên bố cục/định dạng/công thức của mẫu mới tải lên -->
+      <div id="custom-template-view" class="hidden overflow-x-auto max-h-[650px] p-3 bg-white"></div>
+
+      <!-- Khung bảng cuộn ngang mặc định -->
+      <div id="default-table-wrapper" class="overflow-x-auto max-h-[650px]">
+        <table class="w-full text-xs border-collapse min-w-[1300px]">
+          <thead class="bg-brand-800 text-white sticky top-0 z-20 shadow-sm">
+            <tr>
+              <th rowspan="3" class="border border-brand-700 px-2 py-2 w-12 text-center sticky-col-1 bg-brand-800">STT</th>
+              <th rowspan="3" class="border border-brand-700 px-3 py-2 w-48 text-left sticky-col-2 bg-brand-800">Tên trạm bơm</th>
+              <th rowspan="3" class="border border-brand-700 px-2 py-2 w-32 text-center">Mã KH</th>
+              <th rowspan="3" class="border border-brand-700 px-2 py-2 w-36 text-center">Mã KH mới</th>
+              <th colspan="7" class="border border-brand-700 px-2 py-1.5 text-center bg-brand-700">Điện Năng (kWh)</th>
+              <th rowspan="3" class="border border-brand-700 px-2 py-2 w-16 text-center">Thấp điểm (%)</th>
+              <th colspan="3" class="border border-brand-700 px-2 py-1.5 text-center bg-emerald-800">Thành Tiền (VNĐ)</th>
+              <th rowspan="3" class="border border-brand-700 px-2 py-2 w-28 text-center">Ghi chú</th>
+              <th rowspan="3" class="border border-brand-700 px-2 py-2 w-16 text-center">Giờ bơm</th>
+              <th rowspan="3" class="border border-brand-700 px-2 py-2 w-16 text-center">CS BQ</th>
+              <th rowspan="3" class="border border-brand-700 px-2 py-2 w-16 text-center">Thao tác</th>
+            </tr>
+            <tr>
+              <th colspan="4" class="border border-brand-700 px-2 py-1 text-center bg-brand-700">Tổng Điện Bơm</th>
+              <th rowspan="2" class="border border-brand-700 px-2 py-1 w-14 text-center bg-brand-700">AS (kWh)</th>
+              <th rowspan="2" class="border border-brand-700 px-2 py-1 w-20 text-center bg-brand-700">Tổng ĐB+AS</th>
+              <th rowspan="2" class="border border-brand-700 px-2 py-1 w-16 text-center bg-brand-700">PK (SLVC)</th>
+              <th rowspan="2" class="border border-brand-700 px-2 py-1 w-24 text-center bg-emerald-800">Tiền CSPK</th>
+              <th rowspan="2" class="border border-brand-700 px-2 py-1 w-28 text-center bg-emerald-800">Tiền ĐB+AS</th>
+              <th rowspan="2" class="border border-brand-700 px-2 py-1 w-28 text-center bg-emerald-700">Tổng Tiền</th>
+            </tr>
+            <tr class="bg-brand-600 text-[11px]">
+              <th class="border border-brand-700 px-2 py-1 w-16 text-center">BT</th>
+              <th class="border border-brand-700 px-2 py-1 w-16 text-center">CD</th>
+              <th class="border border-brand-700 px-2 py-1 w-16 text-center">TD</th>
+              <th class="border border-brand-700 px-2 py-1 w-16 text-center">Tổng</th>
+            </tr>
+          </thead>
+          <tbody id="data-table-body" class="divide-y divide-slate-200 bg-white">
+            <!-- Render bằng JS -->
+          </tbody>
+          <tfoot id="data-table-foot" class="sticky bottom-0 z-20 shadow-md">
+            <!-- Dòng TỔNG LƯƠNG TÀI -->
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 mt-6">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Hệ thống quản lý điện Trạm bơm cục bộ - Xí nghiệp KTCTTL Lương Tài</span>
+      <span id="footer-price-info">Đơn giá áp dụng: BT 1.987đ | CD 3.640đ | TD 1.300đ | VAT 8%</span>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. HẰNG SỐ ĐƠN GIÁ (CÓ THỂ THAY ĐỔI & LƯU LOCALSTORAGE)
+    // =========================================================================
+    const DEFAULT_PRICE_BT = 1987;
+    const DEFAULT_PRICE_CD = 3640;
+    const DEFAULT_PRICE_TD = 1300;
+    const DEFAULT_VAT_PERCENT = 8;
+
+    let PRICE_BT = DEFAULT_PRICE_BT;
+    let PRICE_CD = DEFAULT_PRICE_CD;
+    let PRICE_TD = DEFAULT_PRICE_TD;
+    let VAT_ENABLED = true;
+    let VAT_PERCENT = DEFAULT_VAT_PERCENT;
+    let VAT_RATE = 1 + (VAT_PERCENT / 100);
+
+    const STORAGE_KEY_DATA = 'dien_tbcb_luongtai_data_v2';
+    const STORAGE_KEY_CFG = 'dien_tbcb_luongtai_cfg_v1';
+    const STORAGE_KEY_PRICES = 'dien_tbcb_luongtai_prices_v1';
+    const STORAGE_KEY_CLOUD = 'dien_tbcb_luongtai_cloud_v1';
+    const STORAGE_KEY_LOGS = 'dien_tbcb_luongtai_logs_v1';
+    const STORAGE_KEY_TEMPLATES = 'dien_tbcb_luongtai_templates_v1';
+    const STORAGE_KEY_MONTHLY_PREFIX = 'dien_tbcb_luongtai_month_';
+
+    const getPeriodKey = () => {
+      const m = String(document.getElementById('cfg-month')?.value || '10').padStart(2, '0');
+      const y = String(document.getElementById('cfg-year')?.value || '2026');
+      return `${y}_${m}`;
+    };
+
+    const getPeriodStorageKey = (periodKey = getPeriodKey()) => `${STORAGE_KEY_MONTHLY_PREFIX}${periodKey}`;
+
+    const updateTableHeading = () => {
+      const el = document.getElementById('table-heading-title');
+      if (!el) return;
+      const m = String(document.getElementById('cfg-month')?.value || '10').padStart(2, '0');
+      const y = String(document.getElementById('cfg-year')?.value || '2026');
+      const cLabel = (CLUSTER_GROUPS[activeCluster] && CLUSTER_GROUPS[activeCluster].label) || '15 xã / khu vực';
+      el.textContent = `Bảng Tổng hợp sử dụng điện (${cLabel}) - Tháng ${m}/${y}`;
+    };
+
+    const createEmptyStationsTemplate = () => {
+      // Tạo danh sách trạm bơm giữ nguyên cấu trúc 15 xã nhưng chỉ số điện về 0 cho tháng mới
+      const base = (stations && stations.length > 0) ? stations : DEFAULT_DATA;
+      return base.map(s => ({
+        ...s,
+        bt: 0, cd: 0, td: 0, as: 0, slvc: 0, cspk: 0, hours: 0, note: ''
+      }));
+    };
+
+    const loadDataForCurrentPeriod = (showNotify = false) => {
+      const periodKey = getPeriodKey();
+      const m = String(document.getElementById('cfg-month')?.value || '10').padStart(2, '0');
+      const y = String(document.getElementById('cfg-year')?.value || '2026');
+      try {
+        const savedMonth = localStorage.getItem(getPeriodStorageKey(periodKey));
+        if (savedMonth) {
+          const parsed = JSON.parse(savedMonth);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            stations = parsed;
+          } else {
+            stations = periodKey === '2026_10' ? JSON.parse(JSON.stringify(DEFAULT_DATA)) : createEmptyStationsTemplate();
+          }
+        } else {
+          // Chưa có dữ liệu riêng cho tháng này
+          if (periodKey === '2026_10') {
+            const legacy = localStorage.getItem(STORAGE_KEY_DATA);
+            stations = legacy ? JSON.parse(legacy) : JSON.parse(JSON.stringify(DEFAULT_DATA));
+          } else {
+            stations = createEmptyStationsTemplate();
+          }
+          localStorage.setItem(getPeriodStorageKey(periodKey), JSON.stringify(stations));
+        }
+      } catch (e) {
+        console.error('Lỗi đọc dữ liệu theo tháng:', e);
+        stations = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      }
+      updateTableHeading();
+      populateSelects();
+      renderTable();
+      resetForm();
+      if (showNotify) {
+        showToast(`Đã chuyển sang bảng dữ liệu Tháng ${m}/${y}`, 'info');
+      }
+    };
+    let customTemplates = [];
+    let activeCustomTemplate = null;
+
+    const hexFromArgb = (rgb) => {
+      if (!rgb || typeof rgb !== 'string') return '';
+      const clean = rgb.replace(/^#/, '');
+      if (clean.length === 8) return '#' + clean.slice(2);
+      if (clean.length === 6) return '#' + clean;
+      return '';
+    };
+
+    const escapeHtml = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+
+    const renderCustomTemplateView = (tpl) => {
+      const defaultWrap = document.getElementById('default-table-wrapper');
+      const customView = document.getElementById('custom-template-view');
+      const banner = document.getElementById('custom-template-banner');
+      const bannerName = document.getElementById('custom-template-banner-name');
+      const headingEl = document.getElementById('table-heading-title');
+      if (!defaultWrap || !customView || !banner) return;
+
+      activeCustomTemplate = tpl;
+      if (!tpl || !tpl.sheetSnapshot) {
+        defaultWrap.classList.remove('hidden');
+        customView.classList.add('hidden');
+        customView.innerHTML = '';
+        banner.classList.add('hidden');
+        updateTableHeading();
+        return;
+      }
+
+      const snap = tpl.sheetSnapshot;
+      const rows = snap.rows || [];
+      const merges = snap.merges || [];
+      const styles = snap.styles || {};
+      const formulas = snap.formulas || {};
+      const colWidths = snap.colWidths || [];
+
+      const maxCols = Math.max(
+        rows.reduce((m, r) => Math.max(m, r.length), 0),
+        colWidths.length,
+        1
+      );
+
+      // Build merge lookup maps
+      const spanMap = {};
+      const skipMap = {};
+      merges.forEach(mg => {
+        const key = `${mg.s.r}_${mg.s.c}`;
+        spanMap[key] = {
+          rowspan: mg.e.r - mg.s.r + 1,
+          colspan: mg.e.c - mg.s.c + 1
+        };
+        for (let r = mg.s.r; r <= mg.e.r; r++) {
+          for (let c = mg.s.c; c <= mg.e.c; c++) {
+            if (r === mg.s.r && c === mg.s.c) continue;
+            skipMap[`${r}_${c}`] = true;
+          }
+        }
+      });
+
+      let tableHtml = `<table class="w-full border-collapse text-xs" style="table-layout:auto; min-width:900px;">`;
+      if (colWidths.length > 0) {
+        tableHtml += '<colgroup>';
+        for (let c = 0; c < maxCols; c++) {
+          const w = colWidths[c] ? `style="min-width:${Math.max(48, colWidths[c])}px"` : '';
+          tableHtml += `<col ${w} />`;
+        }
+        tableHtml += '</colgroup>';
+      }
+      tableHtml += '<tbody>';
+      for (let r = 0; r < rows.length; r++) {
+        tableHtml += '<tr>';
+        for (let c = 0; c < maxCols; c++) {
+          const key = `${r}_${c}`;
+          if (skipMap[key]) continue;
+          const sp = spanMap[key];
+          const attrs = [];
+          if (sp && sp.rowspan > 1) attrs.push(`rowspan="${sp.rowspan}"`);
+          if (sp && sp.colspan > 1) attrs.push(`colspan="${sp.colspan}"`);
+
+          const st = styles[key] || {};
+          const cssParts = ['border:1px solid #cbd5e1', 'padding:4px 6px', 'vertical-align:middle'];
+          if (st.bold) cssParts.push('font-weight:700');
+          if (st.italic) cssParts.push('font-style:italic');
+          if (st.color) cssParts.push(`color:${st.color}`);
+          if (st.bg) cssParts.push(`background-color:${st.bg}`);
+          if (st.align) cssParts.push(`text-align:${st.align}`);
+          if (st.sz) cssParts.push(`font-size:${Math.max(10, Math.min(18, st.sz))}px`);
+
+          const rawVal = (rows[r] && rows[r][c] !== undefined) ? rows[r][c] : '';
+          const formulaTitle = formulas[key] ? ` title="Công thức: =${escapeHtml(formulas[key])}"` : '';
+          const formulaBadge = formulas[key] ? `<span class="inline-block ml-1 text-[9px] text-indigo-600 font-mono" title="=${escapeHtml(formulas[key])}">ƒx</span>` : '';
+
+          let displayVal = rawVal;
+          if (typeof rawVal === 'number') {
+            displayVal = rawVal.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+          } else {
+            displayVal = escapeHtml(rawVal);
+          }
+
+          tableHtml += `<td ${attrs.join(' ')} style="${cssParts.join(';')}"${formulaTitle}>${displayVal}${formulaBadge}</td>`;
+        }
+        tableHtml += '</tr>';
+      }
+      tableHtml += '</tbody></table>';
+
+      customView.innerHTML = tableHtml;
+      customView.classList.remove('hidden');
+      defaultWrap.classList.add('hidden');
+      banner.classList.remove('hidden');
+      if (bannerName) bannerName.textContent = tpl.name || 'Mẫu mới';
+      if (headingEl) headingEl.textContent = `Bảng Tổng hợp sử dụng điện - ${tpl.name || 'Mẫu mới'}`;
+      lucide.createIcons();
+    };
+
+    const PIN_ROLES = {
+      xinghiep: { role: 'admin', label: 'Admin (Xí nghiệp)', cluster: 'ALL', actor: 'Admin Xí nghiệp' },
+      ngocquan: { role: 'guest', label: 'Khách - Cụm Ngọc Quan', cluster: 'NGOC_QUAN', actor: 'Cụm Ngọc Quan' },
+      thua: { role: 'guest', label: 'Khách - Cụm Thứa', cluster: 'THUA', actor: 'Cụm Thứa' },
+      vanduong: { role: 'guest', label: 'Khách - Cụm Văn Dương', cluster: 'VAN_DUONG', actor: 'Cụm Văn Dương' },
+      minhtan: { role: 'guest', label: 'Khách - Cụm Minh Tân', cluster: 'MINH_TAN', actor: 'Cụm Minh Tân' },
+      kenhvang: { role: 'guest', label: 'Khách - Cụm Kênh Vàng', cluster: 'KENH_VANG', actor: 'Cụm Kênh Vàng' }
+    };
+
+    let cloudState = {
+      roomId: 'luongtai_main',
+      pin: '',
+      role: 'none', // 'none' | 'guest' | 'admin'
+      cluster: 'ALL',
+      inputVisible: false,
+      actor: 'Chưa xác thực',
+      canEdit: false,
+      periodLocked: false,
+      firebaseConfigJson: '',
+      connected: false,
+      lastSyncAt: null
+    };
+
+    const getAllowedGroupsForCurrentUser = () => {
+      if (cloudState.role === 'admin' || cloudState.cluster === 'ALL') return GROUP_ORDER;
+      const cfg = CLUSTER_GROUPS[cloudState.cluster];
+      return (cfg && Array.isArray(cfg.groups)) ? cfg.groups : [];
+    };
+
+    const canManageGroup = (groupName) => {
+      if (cloudState.role === 'admin') return true;
+      if (cloudState.role !== 'guest') return false;
+      const allowed = getAllowedGroupsForCurrentUser();
+      return allowed.includes(groupName);
+    };
+    let auditLogs = [];
+    let cloudUnsubscribe = null;
+    let isApplyingRemoteUpdate = false;
+
+    const DEFAULT_DATA = [
+      { id: "1", group: "I. Xã Lâm Thao", stt: "1", name: "Ngọc Khám", makh: "PA22080800099077", makhNew: "", bt: 0, cd: 0, td: 0, as: 0, slvc: 0, cspk: 0, note: "", hours: 0 },
+      { id: "2", group: "I. Xã Lâm Thao", stt: "2", name: "Kim Thao 1", makh: "PA22080800099075", makhNew: "", bt: 0, cd: 0, td: 0, as: 0, slvc: 0, cspk: 0, note: "", hours: 0 },
+      { id: "3", group: "I. Xã Lâm Thao", stt: "3", name: "Kim Thao 2", makh: "PA22080800099076", makhNew: "", bt: 0, cd: 0, td: 0, as: 0, slvc: 0, cspk: 0, note: "", hours: 0 },
+      { id: "4", group: "II. Xã Bình Định", stt: "4", name: "Tỉnh Ngô 1", makh: "PA22080800099074", makhNew: "", bt: 0, cd: 0, td: 0, as: 0, slvc: 0, cspk: 0, note: "", hours: 0 },
+      { id: "5", group: "II. Xã Bình Định", stt: "5", name: "Quảng Cầu 1", makh: "PA22080800099073", makhNew: "", bt: 0, cd: 0, td: 0, as: 0, slvc: 0, cspk: 0, note: "", hours: 0 },
+      { id: "6", group: "II. Xã Bình Định", stt: "6", name: "Quảng Cầu 2", makh: "PA22080800099069", makhNew: "", bt: 0, cd: 0, td: 0, as: 0, slvc: 0, cspk: 0, note: "", hours: 0 },
+      { id: "7", group: "II. Xã Bình Định", stt: "", name: "Quảng Cầu 2 (mã phụ)", makh: "PA22080800099071", makhNew: "", bt: 0, cd: 0, td: 0, as: 0, slvc: 0, cspk: 0, note: "", hours: 0 },
+      { id: "8", group: "II. Xã Bình Định", stt: "7", name: "Ngọc Trì 1", makh: "PA22080800099072", makhNew: "", bt: 0, cd: 0, td: 0, as: 0, slvc: 0, cspk: 0, note: "", hours: 0 },
+      { id: "9", group: "II. Xã Bình Định", stt: "8", name: "Ngọc Trì 2", makh: "PA22080800099070", makhNew: "", bt: 0, cd: 0, td: 0, as: 0, slvc: 0, cspk: 0, note: "", hours: 0 },
+      { id: "10", group: "III. Xã Quảng Phú", stt: "9", name: "Quảng Nạp", makh: "PA22080800099083", makhNew: "PA22080800099083", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "11", group: "III. Xã Quảng Phú", stt: "10", name: "Thanh Gia", makh: "PA22080800099085", makhNew: "PA22080800099085", bt: 1.0, cd: 0.0, td: 1.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "12", group: "III. Xã Quảng Phú", stt: "11", name: "Tuyên Bá", makh: "PA22080800099084", makhNew: "PA22080800099084", bt: 840.0, cd: 270.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "13", group: "III. Xã Quảng Phú", stt: "12", name: "Phú Thọ 1", makh: "PA22080800099079", makhNew: "PA22080800099079", bt: 2240.0, cd: 1000.0, td: 840.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "14", group: "III. Xã Quảng Phú", stt: "13", name: "Phú Thọ 2", makh: "PA22080800099080", makhNew: "PA22080800099080", bt: 747.0, cd: 200.0, td: 187.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "15", group: "III. Xã Quảng Phú", stt: "14", name: "Lĩnh Mai", makh: "PA22080800099078", makhNew: "PA22080800099078", bt: 250.0, cd: 50.0, td: 100.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "16", group: "III. Xã Quảng Phú", stt: "15", name: "Quảng Bố 1", makh: "PA22080800099082", makhNew: "PA22080800099082", bt: 360.0, cd: 60.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "17", group: "III. Xã Quảng Phú", stt: "16", name: "Quảng Bố 2", makh: "PA22080800099081", makhNew: "PA22080800099081", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "18", group: "IV. Xã Phú Lương", stt: "17", name: "Phú Lương 2", makh: "PA22080800099095", makhNew: "PA22080800099095", bt: 420.0, cd: 120.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "19", group: "IV. Xã Phú Lương", stt: "18", name: "Lường Xá", makh: "PA22080800099028", makhNew: "PA22080800099028", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "20", group: "IV. Xã Phú Lương", stt: "19", name: "Thọ Ninh", makh: "PA22080800099029", makhNew: "PA22080800099029", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "21", group: "V. Xã Phú Hòa", stt: "20", name: "Văn Ngoài 1", makh: "PA22080800099021", makhNew: "PA22080822863", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "22", group: "V. Xã Phú Hòa", stt: "21", name: "Văn Ngoài 2", makh: "PA22080800099022", makhNew: "PA22080871993", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "23", group: "V. Xã Phú Hòa", stt: "22", name: "Phương Xá", makh: "PA22080800099092", makhNew: "PA22080909961", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "24", group: "V. Xã Phú Hòa", stt: "", name: "Phương Xá (mã phụ)", makh: "PA22080800099019", makhNew: "PA22080908142", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "25", group: "V. Xã Phú Hòa", stt: "23", name: "Văn Trong 2", makh: "PA22080800099024", makhNew: "PA22080822792", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "26", group: "V. Xã Phú Hòa", stt: "24", name: "Văn Trong 1 (TB di động)", makh: "PA22080800099025", makhNew: "PA22080822796", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "27", group: "V. Xã Phú Hòa", stt: "", name: "Văn Trong 1 (TB di động) (mã phụ)", makh: "PA22080800099023", makhNew: "PA22080822788", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "28", group: "V. Xã Phú Hòa", stt: "", name: "Văn Trong 1 (TB di động) (mã phụ)", makh: "PA22080800099017", makhNew: "PA22080903390", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "29", group: "V. Xã Phú Hòa", stt: "25", name: "Phú Dưới", makh: "PA22080800099100", makhNew: "PA22080921401", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "30", group: "V. Xã Phú Hòa", stt: "", name: "Phú Dưới (mã phụ)", makh: "PA22080800099016", makhNew: "PA22080903128", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "31", group: "V. Xã Phú Hòa", stt: "26", name: "Phú Trên (TB di động)", makh: "PA22080800099101", makhNew: "PA22080907853", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "32", group: "V. Xã Phú Hòa", stt: "", name: "Phú Trên (TB di động) (mã phụ)", makh: "PA22080907854", makhNew: "", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "33", group: "V. Xã Phú Hòa", stt: "", name: "Phú Trên (TB di động) (mã phụ)", makh: "PA22080903924", makhNew: "", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "34", group: "V. Xã Phú Hòa", stt: "", name: "Phú Trên (TB di động) (mã phụ)", makh: "PA22080800099018", makhNew: "PA22080907854", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "35", group: "V. Xã Phú Hòa", stt: "27", name: "Duyện Dương (TB di động)", makh: "PA22080800099010", makhNew: "PA22080823318", bt: 60.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "36", group: "V. Xã Phú Hòa", stt: "", name: "Duyện Dương (TB di động) (mã phụ)", makh: "PA22080800099009", makhNew: "PA22080823315", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "37", group: "V. Xã Phú Hòa", stt: "", name: "Duyện Dương (TB di động) (mã phụ)", makh: "PA22080800099007", makhNew: "PA22080823321", bt: 2.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "38", group: "V. Xã Phú Hòa", stt: "", name: "Duyện Dương (TB di động) (mã phụ)", makh: "PA22080800099008", makhNew: "PA22080905165", bt: 110.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "39", group: "V. Xã Phú Hòa", stt: "28", name: "Mỹ Duệ", makh: "PA22080800099012", makhNew: "PA22080823099", bt: 515.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "40", group: "V. Xã Phú Hòa", stt: "29", name: "Phương Mới (TB di động)", makh: "PA22080800099014", makhNew: "PA22080871713", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "41", group: "V. Xã Phú Hòa", stt: "30", name: "Tĩnh Xá 1", makh: "PA22080800099090", makhNew: "PA22080800062", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "42", group: "V. Xã Phú Hòa", stt: "31", name: "Tĩnh Xá 2", makh: "PA22080800099091", makhNew: "PA22080907366", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "43", group: "V. Xã Phú Hòa", stt: "32", name: "Phương Thanh (TB di động)", makh: "PA22080800099015", makhNew: "PA22080903189", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "44", group: "V. Xã Phú Hòa", stt: "33", name: "Hương Chi", makh: "PA22080800099011", makhNew: "PA22080821018", bt: 498.0, cd: 113.0, td: 2.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "45", group: "V. Xã Phú Hòa", stt: "34", name: "Tỳ Điện", makh: "PA22080821077", makhNew: "", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "46", group: "V. Xã Phú Hòa", stt: "", name: "Tỳ Điện (mã phụ)", makh: "PA22080800099020", makhNew: "PA22080821077", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "47", group: "V. Xã Phú Hòa", stt: "35", name: "Ngọc Thượng", makh: "PA22080800099013", makhNew: "PA22080800205", bt: 800.0, cd: 80.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "48", group: "V. Xã Phú Hòa", stt: "36", name: "Bà Khê 1", makh: "PA22080800099006", makhNew: "PA22080871811", bt: 557.0, cd: 224.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "49", group: "V. Xã Phú Hòa", stt: "37", name: "Bà Khê 2", makh: "PA22080800099005", makhNew: "PA22080821457", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "50", group: "VI. TT Thứa", stt: "38", name: "Lâm Sản", makh: "PA22080800099097", makhNew: "PA22080921332", bt: 640.0, cd: 160.0, td: 240.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "51", group: "VI. TT Thứa", stt: "39", name: "Táo Đôi", makh: "PA22080800099001", makhNew: "PA22080800099", bt: 50.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "52", group: "VI. TT Thứa", stt: "40", name: "Đồng Lường Kim Đào", makh: "PA22080800099066", makhNew: "PA22080910018", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "53", group: "VI. TT Thứa", stt: "41", name: "Đạo Sử 1", makh: "PA22080800099064", makhNew: "PA22080817250", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "54", group: "VI. TT Thứa", stt: "42", name: "Đạo Sử 2", makh: "PA22080800099065", makhNew: "PA22080916788", bt: 26.0, cd: 29.0, td: 1.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "55", group: "VI. TT Thứa", stt: "43", name: "Đông Hương", makh: "PA22080800099063", makhNew: "PA22080818018", bt: 1482.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "56", group: "VI. TT Thứa", stt: "44", name: "Phượng Trì 1", makh: "PA22080800099062", makhNew: "PA22080815031", bt: 249.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "57", group: "VI. TT Thứa", stt: "45", name: "Phượng Trì 2", makh: "PA22080800099061", makhNew: "PA22080906105", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "58", group: "VI. TT Thứa", stt: "46", name: "Bùi", makh: "PA22080800099051", makhNew: "PA22080820050", bt: 640.0, cd: 255.0, td: 5.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "59", group: "VI. TT Thứa", stt: "", name: "Bùi (mã phụ)", makh: "PA22080800099052", makhNew: "PA22080872545", bt: 457.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "60", group: "VI. TT Thứa", stt: "", name: "Bùi (mã phụ)", makh: "PA22080800099053", makhNew: "PA22080871994", bt: 518.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "61", group: "VI. TT Thứa", stt: "", name: "Bùi (mã phụ)", makh: "PA22080800099055", makhNew: "PA22080872007", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "62", group: "VI. TT Thứa", stt: "", name: "Bùi (mã phụ)", makh: "PA22080800099057", makhNew: "PA22080872008", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "63", group: "VI. TT Thứa", stt: "47", name: "Giàng", makh: "PA22080800099056", makhNew: "PA22080820058", bt: 414.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "64", group: "VI. TT Thứa", stt: "", name: "Giàng (mã phụ)", makh: "PA22080800099054", makhNew: "PA22080904042", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "65", group: "VI. TT Thứa", stt: "48", name: "Phượng Giáo 1", makh: "PA22080800099060", makhNew: "PA22080903419", bt: 63.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "66", group: "VI. TT Thứa", stt: "49", name: "Phượng Giáo 2 (TB di động)", makh: "PA22080800099059", makhNew: "PA22080906181", bt: 1.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "67", group: "VI. TT Thứa", stt: "", name: "Phượng Giáo 2 (TB di động) (mã phụ)", makh: "PA22080800099058", makhNew: "PA22080909118", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "68", group: "VII. Xã Tân Lãng", stt: "50", name: "Tử Nê 2", makh: "PA22080800099099", makhNew: "PA22080921400", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "69", group: "VII. Xã Tân Lãng", stt: "51", name: "Tử Nê 1", makh: "PA22080800099050", makhNew: "PA22080800219", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "70", group: "VII. Xã Tân Lãng", stt: "52", name: "Hương Giang", makh: "PA22080800099044", makhNew: "PA22080842542", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "71", group: "VII. Xã Tân Lãng", stt: "53", name: "Hữu Ái", makh: "PA22080800099047", makhNew: "PA22080843020", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "72", group: "VII. Xã Tân Lãng", stt: "54", name: "Ngọc Cục", makh: "PA22080800099045", makhNew: "PA22080843474", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "73", group: "VII. Xã Tân Lãng", stt: "55", name: "Tam Sơn", makh: "PA22080800099046", makhNew: "PA22080870405", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "74", group: "VII. Xã Tân Lãng", stt: "56", name: "Lạng Khê 1", makh: "PA22080800099048", makhNew: "PA22080843699", bt: 0.0, cd: 1.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "75", group: "VII. Xã Tân Lãng", stt: "57", name: "Lạng Khê 2", makh: "PA22080800099049", makhNew: "PA22080915562", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "76", group: "VIII. Xã Trừng Xá", stt: "58", name: "Trừng Xá 1", makh: "PA22080800099088", makhNew: "PA22080800063", bt: 510.0, cd: 270.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "77", group: "VIII. Xã Trừng Xá", stt: "59", name: "Trừng Xá 2", makh: "PA22080800099086", makhNew: "PA22080800065", bt: 120.0, cd: 60.0, td: 60.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "78", group: "VIII. Xã Trừng Xá", stt: "60", name: "Nhị Trai", makh: "PA22080800099087", makhNew: "PA22080903145", bt: 402.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "79", group: "IX. Xã Trung Chính", stt: "61", name: "Đồng Khởi 1 (Lai Tê)", makh: "PA22080800099039", makhNew: "PA22080800101", bt: 30.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "80", group: "IX. Xã Trung Chính", stt: "62", name: "Đồng Khởi 2 (Ấp ngoài)", makh: "PA22080800099038", makhNew: "PA22080800172", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "81", group: "IX. Xã Trung Chính", stt: "63", name: "Trình Khê", makh: "PA22080800099040", makhNew: "PA22080800104", bt: 150.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "82", group: "IX. Xã Trung Chính", stt: "64", name: "Tuần La 1", makh: "PA22080800099041", makhNew: "PA22080800189", bt: 2.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "83", group: "IX. Xã Trung Chính", stt: "65", name: "Tuần La 2", makh: "PA22080800099042", makhNew: "PA22080841377", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "84", group: "IX. Xã Trung Chính", stt: "66", name: "Trung Phú", makh: "PA22080800099094", makhNew: "PA22080921176", bt: 160.0, cd: 80.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "85", group: "X. Xã Minh Tân", stt: "67", name: "Nhất Trai", makh: "PA22080800099043", makhNew: "PA22080800210", bt: 900.0, cd: 150.0, td: 30.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "86", group: "XI. Xã An Thịnh", stt: "68", name: "An Trụ 1", makh: "PA22080800099033", makhNew: "PA22080836130", bt: 1868.0, cd: 481.0, td: 199.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "87", group: "XI. Xã An Thịnh", stt: "", name: "An Trụ 1 (mã phụ)", makh: "PA22080800099032", makhNew: "PA22080914785", bt: 1032.0, cd: 498.0, td: 379.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "88", group: "XI. Xã An Thịnh", stt: "69", name: "Cường Tráng 1", makh: "PA22080800099096", makhNew: "PA22080921280", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "89", group: "XI. Xã An Thịnh", stt: "70", name: "Cường Tráng 2", makh: "PA22080800099036", makhNew: "PA22080838008", bt: 210.0, cd: 0.0, td: 330.0, as: 0.0, slvc: 300.0, cspk: 31532.0, note: "", hours: 0.0 },
+      { id: "90", group: "XI. Xã An Thịnh", stt: "71", name: "Cường Tráng 3", makh: "PA22080800099034", makhNew: "PA22080870676", bt: 108.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "91", group: "XI. Xã An Thịnh", stt: "72", name: "Thanh Lâm", makh: "PA22080800099037", makhNew: "PA22080915115", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "92", group: "XI. Xã An Thịnh", stt: "73", name: "Thanh Hà 1", makh: "PA22080800099031", makhNew: "PA22080800286", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "93", group: "XI. Xã An Thịnh", stt: "74", name: "Thanh Hà 2", makh: "PA22080872399", makhNew: "", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "94", group: "XI. Xã An Thịnh", stt: "75", name: "An Phú", makh: "PA22080800099030", makhNew: "PA22080870089", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "95", group: "XI. Xã An Thịnh", stt: "76", name: "Cáp Thủy", makh: "PA22080800099035", makhNew: "PA22080873118", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "96", group: "XII. Xã Lai Hạ", stt: "77", name: "Lai Hạ", makh: "PA22080800099098", makhNew: "PA22080921392", bt: 1840.0, cd: 320.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "97", group: "XII. Xã Lai Hạ", stt: "78", name: "Văn Phạm", makh: "PA22080800099004", makhNew: "PA22080824519", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "98", group: "XII. Xã Lai Hạ", stt: "79", name: "Thanh Khê", makh: "PA22080800099003", makhNew: "PA22080823668", bt: 51.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "99", group: "XII. Xã Lai Hạ", stt: "80", name: "Bồng Lai", makh: "PA22080800099002", makhNew: "PA22080800194", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "100", group: "XIII. Xã Mỹ Hương", stt: "81", name: "Mỹ Hương 1", makh: "PA22080800099026", makhNew: "PA22080800085", bt: 320.0, cd: 0.0, td: 440.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "101", group: "XIII. Xã Mỹ Hương", stt: "82", name: "Mỹ Hương 2", makh: "PA22080800099093", makhNew: "PA22080912145", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "102", group: "XIII. Xã Mỹ Hương", stt: "83", name: "Mỹ Hương 3", makh: "PA22080800099027", makhNew: "PA22080922118", bt: 720.0, cd: 60.0, td: 690.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "103", group: "XIII. Xã Mỹ Hương", stt: "84", name: "Mỹ Hương 4", makh: "PA22080800099089", makhNew: "PA22080913710", bt: 6.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "104", group: "XIV. Quỳnh Phú", stt: "85", name: "Đổng Lâm 1", makh: "PA22020200278009", makhNew: "PA22020200093", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "105", group: "XIV. Quỳnh Phú", stt: "86", name: "Đổng Lâm 2", makh: "PA22020200278006", makhNew: "PA22020270120", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "106", group: "XIV. Quỳnh Phú", stt: "87", name: "Phú Dư 1", makh: "PA22020200278008", makhNew: "PA22020200277", bt: 2160.0, cd: 330.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "107", group: "XIV. Quỳnh Phú", stt: "88", name: "Phú Dư 2", makh: "PA22020200278012", makhNew: "PA22020301548", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "108", group: "XIV. Quỳnh Phú", stt: "89", name: "Đỗ Xá", makh: "PA22020200278013", makhNew: "PA22020254422", bt: 0.0, cd: 0.0, td: 0.0, as: 0.0, slvc: 0.0, cspk: 0.0, note: "", hours: 0.0 },
+      { id: "109", group: "XV. An Thịnh", stt: "90", name: "An Trụ 2", makh: "PA22020200278081", makhNew: "PA22020305483", bt: 870.0, cd: 0.0, td: 720.0, as: 0.0, slvc: 1710.0, cspk: 65327.0, note: "", hours: 0.0 },
+    ];
+
+    const GROUP_ORDER = [
+      'I. Xã Lâm Thao', 'II. Xã Bình Định', 'III. Xã Quảng Phú', 'IV. Xã Phú Lương',
+      'V. Xã Phú Hòa', 'VI. TT Thứa', 'VII. Xã Tân Lãng', 'VIII. Xã Trừng Xá',
+      'IX. Xã Trung Chính', 'X. Xã Minh Tân', 'XI. Xã An Thịnh', 'XII. Xã Lai Hạ',
+      'XIII. Xã Mỹ Hương', 'XIV. Quỳnh Phú', 'XV. An Thịnh'
+    ];
+
+    const CLUSTER_GROUPS = {
+      ALL: { label: 'Xí nghiệp (Tất cả 15 xã / khu vực)', groups: GROUP_ORDER },
+      NGOC_QUAN: { label: 'Cụm Ngọc Quan', groups: ['I. Xã Lâm Thao', 'II. Xã Bình Định', 'III. Xã Quảng Phú'] },
+      THUA: { label: 'Cụm Thứa', groups: ['IV. Xã Phú Lương', 'VI. TT Thứa', 'XIV. Quỳnh Phú'] },
+      VAN_DUONG: { label: 'Cụm Văn Dương', groups: ['V. Xã Phú Hòa', 'VII. Xã Tân Lãng'] },
+      MINH_TAN: { label: 'Cụm Minh Tân', groups: ['IX. Xã Trung Chính', 'VIII. Xã Trừng Xá', 'X. Xã Minh Tân'] },
+      KENH_VANG: { label: 'Cụm Kênh Vàng', groups: ['XI. Xã An Thịnh', 'XII. Xã Lai Hạ', 'XIII. Xã Mỹ Hương', 'XV. An Thịnh'] }
+    };
+    let activeCluster = 'ALL';
+
+    // Trạng thái ứng dụng
+    let stations = [];
+    let currentEditingId = null;
+    let confirmCallback = null;
+
+    // =========================================================================
+    // 2. HÀM TIỆN ÍCH & TÍNH TOÁN
+    // =========================================================================
+    const num = (v) => {
+      const n = parseFloat(v);
+      return isNaN(n) ? 0 : n;
+    };
+
+    const fmtNum = (n, decimals = 0) => {
+      if (!n && n !== 0) return '0';
+      return Number(n).toLocaleString('vi-VN', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    };
+
+    const calcRow = (row) => {
+      const bt = num(row.bt);
+      const cd = num(row.cd);
+      const td = num(row.td);
+      const as = num(row.as);
+      const slvc = num(row.slvc);
+      const cspk = num(row.cspk);
+      const hours = num(row.hours);
+
+      const tongDB = bt + cd + td;
+      const tongDBAS = tongDB + as;
+      const tdPct = tongDB > 0 ? (td / tongDB) * 100 : 0;
+      const tienDBAS = Math.round((bt * PRICE_BT + cd * PRICE_CD + td * PRICE_TD) * VAT_RATE);
+      const tongTien = tienDBAS + cspk;
+      const csbq = hours > 0 ? tongDBAS / hours : 0;
+
+      return { bt, cd, td, as, slvc, cspk, hours, tongDB, tongDBAS, tdPct, tienDBAS, tongTien, csbq };
+    };
+
+    const showToast = (message, type = 'success') => {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white border-emerald-700',
+        error: 'bg-red-600 text-white border-red-700',
+        info: 'bg-brand-700 text-white border-brand-800'
+      };
+      el.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transition-all duration-300 translate-x-0 ${colors[type] || colors.info}`;
+      el.innerHTML = `<i data-lucide="${type === 'success' ? 'check-circle-2' : type === 'error' ? 'alert-circle' : 'info'}" class="w-4 h-4 shrink-0"></i><span>${message}</span>`;
+      container.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(20px)';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    };
+
+    const openConfirm = (title, message, onOk) => {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      confirmCallback = onOk;
+    };
+
+    const closeConfirm = () => {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    };
+
+    // =========================================================================
+    // 3. LƯU TRỮ LOCALSTORAGE
+    // =========================================================================
+    const loadData = () => {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_DATA);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            stations = parsed;
+          } else {
+            stations = JSON.parse(JSON.stringify(DEFAULT_DATA));
+          }
+        } else {
+          stations = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        }
+
+        const savedCfg = localStorage.getItem(STORAGE_KEY_CFG);
+        if (savedCfg) {
+          const cfg = JSON.parse(savedCfg);
+          if (cfg.month) document.getElementById('cfg-month').value = cfg.month;
+          if (cfg.year) document.getElementById('cfg-year').value = cfg.year;
+          if (cfg.day) document.getElementById('cfg-day').value = cfg.day;
+          if (cfg.creator) document.getElementById('cfg-creator').value = cfg.creator;
+          if (cfg.director) document.getElementById('cfg-director').value = cfg.director;
+        }
+      } catch (e) {
+        console.error('Lỗi đọc localStorage:', e);
+        stations = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      }
+
+      // Đọc cài đặt đơn giá điện
+      try {
+        const savedPrices = localStorage.getItem(STORAGE_KEY_PRICES);
+        if (savedPrices) {
+          const p = JSON.parse(savedPrices);
+          PRICE_BT = num(p.bt) >= 0 ? num(p.bt) : DEFAULT_PRICE_BT;
+          PRICE_CD = num(p.cd) >= 0 ? num(p.cd) : DEFAULT_PRICE_CD;
+          PRICE_TD = num(p.td) >= 0 ? num(p.td) : DEFAULT_PRICE_TD;
+          VAT_ENABLED = typeof p.vatEnabled === 'boolean' ? p.vatEnabled : true;
+          VAT_PERCENT = num(p.vatPercent) >= 0 ? num(p.vatPercent) : DEFAULT_VAT_PERCENT;
+        }
+      } catch (e) {
+        console.error('Lỗi đọc cài đặt giá điện:', e);
+      }
+      applyPriceVars();
+    };
+
+    const applyPriceVars = () => {
+      VAT_RATE = VAT_ENABLED ? 1 + (VAT_PERCENT / 100) : 1;
+      const vatLabel = VAT_ENABLED ? `VAT ${VAT_PERCENT}%` : 'Không tính VAT';
+      const footerInfo = document.getElementById('footer-price-info');
+      if (footerInfo) {
+        footerInfo.textContent = `Đơn giá áp dụng: BT ${fmtNum(PRICE_BT)}đ | CD ${fmtNum(PRICE_CD)}đ | TD ${fmtNum(PRICE_TD)}đ | ${vatLabel}`;
+      }
+      const prevLabel = document.getElementById('prev-money-db-label');
+      if (prevLabel) {
+        prevLabel.textContent = `Tiền ĐB + AS (${vatLabel})`;
+      }
+    };
+
+    const savePrices = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY_PRICES, JSON.stringify({
+          bt: PRICE_BT,
+          cd: PRICE_CD,
+          td: PRICE_TD,
+          vatEnabled: VAT_ENABLED,
+          vatPercent: VAT_PERCENT
+        }));
+      } catch (e) {
+        console.error('Lỗi lưu cài đặt giá điện:', e);
+      }
+    };
+
+    const saveData = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(stations));
+        localStorage.setItem(getPeriodStorageKey(), JSON.stringify(stations));
+      } catch (e) {
+        console.error('Lỗi lưu dữ liệu trạm bơm:', e);
+      }
+      if (!isApplyingRemoteUpdate) {
+        pushCloudSnapshot('Cập nhật danh sách/số liệu trạm bơm');
+      }
+    };
+
+    const saveConfig = () => {
+      try {
+        const cfg = {
+          month: document.getElementById('cfg-month').value,
+          year: document.getElementById('cfg-year').value,
+          day: document.getElementById('cfg-day').value,
+          creator: document.getElementById('cfg-creator').value,
+          director: document.getElementById('cfg-director').value,
+        };
+        localStorage.setItem(STORAGE_KEY_CFG, JSON.stringify(cfg));
+      } catch (e) {
+        console.error('Lỗi lưu cấu hình:', e);
+      }
+      if (!isApplyingRemoteUpdate) {
+        pushCloudSnapshot('Cập nhật kỳ báo cáo');
+      }
+    };
+
+    const loadCloudMeta = () => {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_CLOUD);
+        if (raw) cloudState = { ...cloudState, ...JSON.parse(raw) };
+        const rawLogs = localStorage.getItem(STORAGE_KEY_LOGS);
+        if (rawLogs) auditLogs = JSON.parse(rawLogs);
+      } catch (e) {
+        console.error('Lỗi đọc cấu hình đồng bộ:', e);
+      }
+      updateRoleUI();
+      renderAuditLogs();
+    };
+
+    const saveCloudMeta = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY_CLOUD, JSON.stringify(cloudState));
+        localStorage.setItem(STORAGE_KEY_LOGS, JSON.stringify(auditLogs.slice(0, 50)));
+      } catch (e) {
+        console.error('Lỗi lưu cấu hình đồng bộ:', e);
+      }
+    };
+
+    const appendAuditLog = (action) => {
+      auditLogs.unshift({
+        time: new Date().toLocaleString('vi-VN'),
+        actor: cloudState.actor || 'Cán bộ trực',
+        action
+      });
+      auditLogs = auditLogs.slice(0, 50);
+      saveCloudMeta();
+      renderAuditLogs();
+    };
+
+    const renderAuditLogs = () => {
+      const el = document.getElementById('audit-log-list');
+      if (!el) return;
+      if (!auditLogs.length) {
+        el.innerHTML = '<p class="text-slate-400">Chưa có ghi nhận thay đổi nào.</p>';
+        return;
+      }
+      el.innerHTML = auditLogs.map(item => `
+        <div class="flex items-start justify-between gap-2 py-1 border-b border-slate-200/70 last:border-b-0">
+          <span class="text-slate-700"><strong class="text-brand-800">${item.actor}</strong>: ${item.action}</span>
+          <span class="text-[11px] text-slate-400 shrink-0">${item.time}</span>
+        </div>
+      `).join('');
+    };
+
+    const canMutateData = (actionLabel = 'thao tác') => {
+      if (cloudState.periodLocked && cloudState.role !== 'admin') {
+        showToast(`Kỳ báo cáo đang bị khóa, không thể ${actionLabel}!`, 'error');
+        return false;
+      }
+      if (!cloudState.canEdit || cloudState.role === 'none') {
+        showToast(`Vui lòng nhập mã PIN hợp lệ tại "Đồng bộ & Quyền" để ${actionLabel}.`, 'error');
+        return false;
+      }
+      return true;
+    };
+
+    const updateRoleUI = () => {
+      const roleLabel = document.getElementById('cloud-role-label');
+      const statusBadge = document.getElementById('sync-status-badge');
+      const guestPanel = document.getElementById('guest-pin-panel');
+      const adminPanel = document.getElementById('admin-pin-panel');
+      const inputSection = document.getElementById('input-section');
+      const submitBtn = document.querySelector('#entry-form button[type="submit"]');
+      const addBtn = document.getElementById('btn-open-add-customer');
+      const clearBtn = document.getElementById('btn-clear-month');
+      const priceBtn = document.getElementById('btn-open-price-settings');
+
+      const isAuthenticated = cloudState.role === 'guest' || cloudState.role === 'admin';
+      const lockedOrReadonly = !isAuthenticated || (cloudState.periodLocked && cloudState.role !== 'admin');
+
+      if (inputSection) {
+        const shouldShow = isAuthenticated && Boolean(cloudState.inputVisible);
+        inputSection.classList.toggle('hidden', !shouldShow);
+      }
+
+      if (guestPanel) {
+        guestPanel.classList.toggle('hidden', cloudState.role !== 'guest');
+      }
+      if (adminPanel) {
+        adminPanel.classList.toggle('hidden', cloudState.role !== 'admin');
+      }
+
+      if (roleLabel) {
+        if (cloudState.role === 'admin') {
+          roleLabel.textContent = 'Admin (Xí nghiệp) - Đầy đủ quyền';
+        } else if (cloudState.role === 'guest') {
+          roleLabel.textContent = `Khách (${cloudState.actor}) - Quyền chỉnh sửa`;
+        } else {
+          roleLabel.textContent = 'Chưa nhập PIN (Khung nhập liệu đang ẩn)';
+        }
+      }
+
+      if (statusBadge) {
+        const roleText = cloudState.role === 'admin' ? 'Admin' : (cloudState.role === 'guest' ? 'Khách' : 'Khóa PIN');
+        const modeText = cloudState.connected ? `Realtime: ${cloudState.roomId}` : 'Cục bộ';
+        statusBadge.innerHTML = `<i data-lucide="${isAuthenticated ? 'shield-check' : 'lock'}" class="w-3.5 h-3.5 ${isAuthenticated ? 'text-emerald-300' : 'text-amber-300'}"></i><span>${modeText} • ${roleText}</span>`;
+      }
+
+      [submitBtn, addBtn, clearBtn].forEach(btn => {
+        if (!btn) return;
+        btn.disabled = lockedOrReadonly;
+        btn.classList.toggle('opacity-50', lockedOrReadonly);
+        btn.classList.toggle('cursor-not-allowed', lockedOrReadonly);
+      });
+
+      if (priceBtn) {
+        const isAdmin = cloudState.role === 'admin';
+        priceBtn.disabled = !isAdmin;
+        priceBtn.classList.toggle('opacity-50', !isAdmin);
+        priceBtn.classList.toggle('cursor-not-allowed', !isAdmin);
+        priceBtn.title = isAdmin ? 'Cài đặt giá điện 3 giá & VAT' : 'Chỉ Admin (xinghiep) mới được cài đặt giá điện';
+      }
+      lucide.createIcons();
+    };
+
+    const pushCloudSnapshot = (actionLabel = 'Cập nhật dữ liệu') => {
+      appendAuditLog(actionLabel);
+      if (!cloudState.connected || !window.__cloudDocRef || !window.__cloudSetDoc) return;
+      const cfg = {
+        month: document.getElementById('cfg-month').value,
+        year: document.getElementById('cfg-year').value,
+        day: document.getElementById('cfg-day').value,
+        creator: document.getElementById('cfg-creator').value,
+        director: document.getElementById('cfg-director').value,
+      };
+      const payload = {
+        stations,
+        config: cfg,
+        prices: {
+          bt: PRICE_BT,
+          cd: PRICE_CD,
+          td: PRICE_TD,
+          vatEnabled: VAT_ENABLED,
+          vatPercent: VAT_PERCENT
+        },
+        periodLocked: cloudState.periodLocked,
+        logs: auditLogs.slice(0, 30),
+        updatedBy: cloudState.actor || 'Cán bộ trực',
+        updatedAt: new Date().toISOString()
+      };
+      window.__cloudSetDoc(window.__cloudDocRef, payload, { merge: true }).catch(err => {
+        console.error('Lỗi đẩy dữ liệu đám mây:', err);
+        showToast('Không thể đồng bộ lên đám mây, dữ liệu vẫn lưu cục bộ.', 'error');
+      });
+    };
+
+    async function connectRealtimeCloud() {
+      const jsonStr = (cloudState.firebaseConfigJson || '').trim();
+      if (!jsonStr) {
+        cloudState.connected = false;
+        saveCloudMeta();
+        updateRoleUI();
+        return;
+      }
+      try {
+        const fbConfig = JSON.parse(jsonStr);
+        const [{ initializeApp, getApps }, { getFirestore, doc, setDoc, onSnapshot }, { getAuth, signInAnonymously }] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js'),
+          import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js')
+        ]);
+
+        const app = getApps().length ? getApps()[0] : initializeApp(fbConfig);
+        const auth = getAuth(app);
+        await signInAnonymously(auth);
+        const db = getFirestore(app);
+        const docRef = doc(db, 'artifacts', 'luongtai_electric', 'public', 'data', 'reports', cloudState.roomId || 'luongtai_main');
+
+        if (typeof cloudUnsubscribe === 'function') cloudUnsubscribe();
+        window.__cloudDocRef = docRef;
+        window.__cloudSetDoc = setDoc;
+
+        cloudUnsubscribe = onSnapshot(docRef, (snap) => {
+          if (!snap.exists()) {
+            pushCloudSnapshot('Khởi tạo phòng dữ liệu dùng chung');
+            return;
+          }
+          const remote = snap.data();
+          if (remote.updatedAt && remote.updatedAt === cloudState.lastSyncAt) return;
+
+          isApplyingRemoteUpdate = true;
+          try {
+            if (Array.isArray(remote.stations) && remote.stations.length > 0) {
+              stations = remote.stations;
+              localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(stations));
+            }
+            if (remote.config) {
+              if (remote.config.month) document.getElementById('cfg-month').value = remote.config.month;
+              if (remote.config.year) document.getElementById('cfg-year').value = remote.config.year;
+              if (remote.config.day) document.getElementById('cfg-day').value = remote.config.day;
+              if (remote.config.creator) document.getElementById('cfg-creator').value = remote.config.creator;
+              if (remote.config.director) document.getElementById('cfg-director').value = remote.config.director;
+              localStorage.setItem(STORAGE_KEY_CFG, JSON.stringify(remote.config));
+            }
+            if (remote.prices) {
+              PRICE_BT = num(remote.prices.bt);
+              PRICE_CD = num(remote.prices.cd);
+              PRICE_TD = num(remote.prices.td);
+              VAT_ENABLED = Boolean(remote.prices.vatEnabled);
+              VAT_PERCENT = num(remote.prices.vatPercent);
+              applyPriceVars();
+              savePrices();
+            }
+            if (typeof remote.periodLocked === 'boolean') {
+              cloudState.periodLocked = remote.periodLocked;
+              const lockChk = document.getElementById('cloud-period-locked');
+              if (lockChk) lockChk.checked = cloudState.periodLocked;
+            }
+            if (Array.isArray(remote.logs)) {
+              auditLogs = remote.logs;
+              localStorage.setItem(STORAGE_KEY_LOGS, JSON.stringify(auditLogs.slice(0, 50)));
+              renderAuditLogs();
+            }
+            cloudState.lastSyncAt = remote.updatedAt || new Date().toISOString();
+            cloudState.connected = true;
+            saveCloudMeta();
+            populateSelects();
+            renderTable();
+            updateFormPreview();
+            updateRoleUI();
+            showToast(`Đã đồng bộ cập nhật mới từ ${remote.updatedBy || 'đồng nghiệp'}`, 'info');
+          } finally {
+            isApplyingRemoteUpdate = false;
+          }
+        }, (err) => {
+          console.error('Lỗi lắng nghe đám mây:', err);
+          cloudState.connected = false;
+          updateRoleUI();
+          showToast('Lỗi kết nối Realtime. Kiểm tra lại cấu hình JSON.', 'error');
+        });
+
+        cloudState.connected = true;
+        saveCloudMeta();
+        updateRoleUI();
+        showToast(`Đã kết nối đồng bộ Realtime phòng "${cloudState.roomId}"!`, 'success');
+      } catch (err) {
+        console.error('Lỗi khởi tạo đám mây:', err);
+        cloudState.connected = false;
+        updateRoleUI();
+        showToast('Cấu hình JSON không hợp lệ hoặc thiếu quyền truy cập.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // 4. RENDER DROPDOWNS & BẢNG DỮ LIỆU
+    // =========================================================================
+    const populateSelects = () => {
+      const quickSel = document.getElementById('inp-quick-select');
+      const filterCommune = document.getElementById('filter-commune');
+      const addGroupSel = document.getElementById('add-group');
+
+      // Đổ danh sách chọn nhanh Mã KH / Tên trạm bơm
+      if (quickSel) {
+        const prevSelected = currentEditingId || quickSel.value;
+        quickSel.innerHTML = '<option value="">-- Tìm & chọn trạm bơm để nhập số liệu --</option>';
+
+        const allowedGroups = getAllowedGroupsForCurrentUser();
+        GROUP_ORDER.forEach(groupName => {
+          if (!allowedGroups.includes(groupName)) return;
+          const groupStations = stations.filter(s => s.group === groupName);
+          if (groupStations.length === 0) return;
+
+          const optGroup = document.createElement('optgroup');
+          optGroup.label = groupName;
+          groupStations.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = `${s.makh} - ${s.name}`;
+            optGroup.appendChild(opt);
+          });
+          quickSel.appendChild(optGroup);
+        });
+
+        const knownGroups = new Set(GROUP_ORDER);
+        const extraStations = stations.filter(s => !knownGroups.has(s.group));
+        if (extraStations.length > 0) {
+          const optGroup = document.createElement('optgroup');
+          optGroup.label = 'Khu vực khác';
+          extraStations.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id;
+            opt.textContent = `${s.makh} - ${s.name}`;
+            optGroup.appendChild(optGroup);
+          });
+          quickSel.appendChild(optGroup);
+        }
+
+        if (prevSelected) {
+          quickSel.value = prevSelected;
+        }
+      }
+
+      // Filter commune
+      filterCommune.innerHTML = '<option value="ALL">Tất cả 15 xã / khu vực</option>';
+      if (addGroupSel) addGroupSel.innerHTML = '';
+      const allowedAddGroups = getAllowedGroupsForCurrentUser();
+      GROUP_ORDER.forEach(g => {
+        const opt = document.createElement('option');
+        opt.value = g;
+        opt.textContent = g;
+        filterCommune.appendChild(opt);
+
+        if (addGroupSel && allowedAddGroups.includes(g)) {
+          const opt2 = document.createElement('option');
+          opt2.value = g;
+          opt2.textContent = g;
+          addGroupSel.appendChild(opt2);
+        }
+      });
+
+    };
+
+    const renderTable = () => {
+      const tbody = document.getElementById('data-table-body');
+      const tfoot = document.getElementById('data-table-foot');
+      const search = (document.getElementById('filter-search').value || '').trim().toLowerCase();
+      const commune = document.getElementById('filter-commune').value;
+
+      const allowedGroups = (CLUSTER_GROUPS[activeCluster] && CLUSTER_GROUPS[activeCluster].groups) || GROUP_ORDER;
+      const filtered = stations.filter(s => {
+        const matchCluster = activeCluster === 'ALL' || allowedGroups.includes(s.group);
+        const matchGroup = commune === 'ALL' || s.group === commune;
+        const matchSearch = !search ||
+          (s.name && s.name.toLowerCase().includes(search)) ||
+          (s.makh && s.makh.toLowerCase().includes(search)) ||
+          (s.makhNew && s.makhNew.toLowerCase().includes(search));
+        return matchCluster && matchGroup && matchSearch;
+      });
+
+      let html = '';
+      let sumBT = 0, sumCD = 0, sumTD = 0, sumDB = 0, sumAS = 0, sumDBAS = 0, sumSLVC = 0, sumCSPK = 0, sumTienDBAS = 0, sumTien = 0, sumHours = 0;
+      let activeStations = 0;
+
+      const groupsToRender = commune === 'ALL' ? GROUP_ORDER : [commune];
+      const extraGroups = [...new Set(filtered.map(s => s.group))].filter(g => !groupsToRender.includes(g));
+      const allGroups = [...groupsToRender, ...extraGroups];
+
+      allGroups.forEach(groupName => {
+        const rows = filtered.filter(s => s.group === groupName);
+        if (rows.length === 0) return;
+
+        html += `
+          <tr class="bg-slate-100 text-brand-900 font-bold">
+            <td colspan="19" class="border border-slate-200 px-3 py-1.5 text-left">${groupName}</td>
+          </tr>
+        `;
+
+        rows.forEach((s, idx) => {
+          const c = calcRow(s);
+          sumBT += c.bt; sumCD += c.cd; sumTD += c.td; sumDB += c.tongDB;
+          sumAS += c.as; sumDBAS += c.tongDBAS; sumSLVC += c.slvc;
+          sumCSPK += c.cspk; sumTienDBAS += c.tienDBAS; sumTien += c.tongTien;
+          sumHours += c.hours;
+          if (c.tongDBAS > 0 || c.cspk > 0) activeStations++;
+
+          const editingClass = currentEditingId === s.id ? 'editing-row' : '';
+          html += `
+            <tr class="hover:bg-blue-50/50 transition ${editingClass}">
+              <td class="border border-slate-200 px-2 py-1.5 text-center sticky-col-1 bg-white font-medium text-slate-600">${s.stt || (idx + 1)}</td>
+              <td class="border border-slate-200 px-3 py-1.5 sticky-col-2 bg-white font-semibold text-slate-900">${s.name}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-center font-mono text-[11px]">${s.makh}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-center font-mono text-[11px] text-slate-500">${s.makhNew || ''}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right">${fmtNum(c.bt)}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right text-rose-700">${fmtNum(c.cd)}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right text-emerald-700">${fmtNum(c.td)}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right font-bold bg-slate-50/70">${fmtNum(c.tongDB)}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right">${fmtNum(c.as)}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right font-bold text-brand-800">${fmtNum(c.tongDBAS)}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right ${c.slvc > 0 ? 'bg-amber-100 text-amber-900 font-bold' : ''}">${fmtNum(c.slvc)}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-center">${c.tongDB > 0 ? c.tdPct.toFixed(1) + '%' : '0%'}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right ${c.cspk > 0 ? 'bg-rose-100 text-rose-800 font-bold' : ''}">${fmtNum(c.cspk)}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right">${fmtNum(c.tienDBAS)}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right font-bold text-emerald-700">${fmtNum(c.tongTien)}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-slate-600">${s.note || ''}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right">${fmtNum(c.hours, 1)}</td>
+              <td class="border border-slate-200 px-2 py-1.5 text-right">${fmtNum(c.csbq, 2)}</td>
+              <td class="border border-slate-200 px-1.5 py-1.5 text-center whitespace-nowrap">
+                <button type="button" data-edit-id="${s.id}" class="btn-edit-row p-1 rounded-lg text-brand-600 hover:bg-brand-50 transition cursor-pointer" title="Sửa">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5 inline"></i>
+                </button>
+                <button type="button" data-delete-id="${s.id}" class="btn-delete-row p-1 rounded-lg text-red-600 hover:bg-red-50 transition cursor-pointer" title="Xóa">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5 inline"></i>
+                </button>
+              </td>
+            </tr>
+          `;
+        });
+      });
+
+      tbody.innerHTML = html || `<tr><td colspan="19" class="py-8 text-center text-slate-500">Không tìm thấy trạm bơm phù hợp.</td></tr>`;
+
+      const sumTdPct = sumDB > 0 ? ((sumTD / sumDB) * 100).toFixed(1) + '%' : '0%';
+      tfoot.innerHTML = `
+        <tr class="bg-brand-900 text-white font-extrabold text-xs">
+          <td colspan="4" class="border border-brand-700 px-3 py-2 text-right uppercase">Tổng cộng Lương Tài</td>
+          <td class="border border-brand-700 px-2 py-2 text-right">${fmtNum(sumBT)}</td>
+          <td class="border border-brand-700 px-2 py-2 text-right">${fmtNum(sumCD)}</td>
+          <td class="border border-brand-700 px-2 py-2 text-right">${fmtNum(sumTD)}</td>
+          <td class="border border-brand-700 px-2 py-2 text-right">${fmtNum(sumDB)}</td>
+          <td class="border border-brand-700 px-2 py-2 text-right">${fmtNum(sumAS)}</td>
+          <td class="border border-brand-700 px-2 py-2 text-right">${fmtNum(sumDBAS)}</td>
+          <td class="border border-brand-700 px-2 py-2 text-right">${fmtNum(sumSLVC)}</td>
+          <td class="border border-brand-700 px-2 py-2 text-center">${sumTdPct}</td>
+          <td class="border border-brand-700 px-2 py-2 text-right">${fmtNum(sumCSPK)}</td>
+          <td class="border border-brand-700 px-2 py-2 text-right">${fmtNum(sumTienDBAS)}</td>
+          <td class="border border-brand-700 px-2 py-2 text-right text-emerald-300">${fmtNum(sumTien)}</td>
+          <td class="border border-brand-700 px-2 py-2"></td>
+          <td class="border border-brand-700 px-2 py-2 text-right">${fmtNum(sumHours, 1)}</td>
+          <td class="border border-brand-700 px-2 py-2"></td>
+          <td class="border border-brand-700 px-2 py-2"></td>
+        </tr>
+      `;
+
+      // Cập nhật KPI
+      document.getElementById('kpi-total-kwh').textContent = fmtNum(sumDBAS);
+      document.getElementById('kpi-total-money').textContent = fmtNum(sumTien) + ' đ';
+      document.getElementById('kpi-td-pct').textContent = sumTdPct;
+      document.getElementById('kpi-hours-stations').textContent = `${fmtNum(sumHours, 1)}h / ${activeStations}`;
+
+      // Bind edit buttons
+      document.querySelectorAll('.btn-edit-row').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-edit-id');
+          loadStationToForm(id);
+        });
+      });
+
+      // Bind delete buttons
+      document.querySelectorAll('.btn-delete-row').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!canMutateData('xóa mã khách hàng')) return;
+          const id = btn.getAttribute('data-delete-id');
+          const target = stations.find(item => item.id === id);
+          if (!target) return;
+          if (!canManageGroup(target.group)) {
+            showToast(`Mã PIN hiện tại chỉ được thao tác trên ${cloudState.actor}!`, 'error');
+            return;
+          }
+          openConfirm(
+            'Xóa mã khách hàng?',
+            `Bạn có chắc chắn muốn xóa trạm bơm "${target.name}" (Mã KH: ${target.makh}) khỏi danh sách không?`,
+            () => {
+              stations = stations.filter(item => item.id !== id);
+              if (currentEditingId === id) {
+                resetForm();
+              }
+              saveData();
+              populateSelects();
+              renderTable();
+              showToast(`Đã xóa mã khách hàng "${target.makh}" (${target.name})`, 'info');
+            }
+          );
+        });
+      });
+
+      lucide.createIcons();
+    };
+
+    const loadStationToForm = (id) => {
+      const s = stations.find(item => item.id === id);
+      if (!s) return;
+      if (cloudState.role === 'guest' && !canManageGroup(s.group)) {
+        showToast(`Mã PIN hiện tại chỉ được sửa trạm thuộc ${cloudState.actor}!`, 'error');
+        return;
+      }
+      currentEditingId = s.id;
+      document.getElementById('inp-id').value = s.id;
+      document.getElementById('inp-quick-select').value = s.id;
+      document.getElementById('inp-makh').value = s.makh || '';
+      document.getElementById('inp-name').value = s.name || '';
+      document.getElementById('inp-bt').value = s.bt || 0;
+      document.getElementById('inp-cd').value = s.cd || 0;
+      document.getElementById('inp-td').value = s.td || 0;
+      document.getElementById('inp-hours').value = s.hours || 0;
+      document.getElementById('inp-as').value = s.as || 0;
+      document.getElementById('inp-slvc').value = s.slvc || 0;
+      document.getElementById('inp-cspk').value = s.cspk || 0;
+      document.getElementById('inp-note').value = s.note || '';
+      document.getElementById('editing-badge').classList.remove('hidden');
+      updateFormPreview();
+      renderTable();
+      document.getElementById('input-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    const resetForm = () => {
+      currentEditingId = null;
+      document.getElementById('entry-form').reset();
+      document.getElementById('inp-id').value = '';
+      document.getElementById('inp-quick-select').value = '';
+      document.getElementById('editing-badge').classList.add('hidden');
+      updateFormPreview();
+      renderTable();
+    };
+
+    const updateFormPreview = () => {
+      const c = calcRow({
+        bt: document.getElementById('inp-bt').value,
+        cd: document.getElementById('inp-cd').value,
+        td: document.getElementById('inp-td').value,
+        as: document.getElementById('inp-as').value,
+        slvc: document.getElementById('inp-slvc').value,
+        cspk: document.getElementById('inp-cspk').value,
+        hours: document.getElementById('inp-hours').value,
+      });
+      document.getElementById('prev-total-kwh').textContent = fmtNum(c.tongDB);
+      document.getElementById('prev-td-pct').textContent = c.tdPct.toFixed(1) + '%';
+      document.getElementById('prev-money-db').textContent = fmtNum(c.tienDBAS) + ' đ';
+      document.getElementById('prev-money-total').textContent = fmtNum(c.tongTien) + ' đ';
+      document.getElementById('prev-csbq').textContent = fmtNum(c.csbq, 2);
+    };
+
+
+    // =========================================================================
+    // 5. XUẤT FILE EXCEL (.xlsx) CÓ ĐỊNH DẠNG & CÔNG THỨC
+    // =========================================================================
+    const exportToExcel = () => {
+      if (typeof XLSX === 'undefined') {
+        showToast('Chưa tải được thư viện xuất Excel (xlsx-js-style)!', 'error');
+        return;
+      }
+
+      const month = String(document.getElementById('cfg-month').value || 10).padStart(2, '0');
+      const year = document.getElementById('cfg-year').value || '2026';
+      const day = String(document.getElementById('cfg-day').value || 31).padStart(2, '0');
+      const creator = document.getElementById('cfg-creator').value || 'Hán Văn Quý';
+      const director = document.getElementById('cfg-director').value || 'Lưu Xuân Kim';
+
+      const borderThin = {
+        top: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        left: { style: 'thin', color: { rgb: 'CBD5E1' } },
+        right: { style: 'thin', color: { rgb: 'CBD5E1' } }
+      };
+
+      const titleStyle = {
+        font: { name: 'Times New Roman', sz: 14, bold: true, color: { rgb: '1E3A8A' } },
+        alignment: { horizontal: 'center', vertical: 'center' }
+      };
+      const subTitleStyle = {
+        font: { name: 'Times New Roman', sz: 11, italic: true, color: { rgb: '334155' } },
+        alignment: { horizontal: 'center', vertical: 'center' }
+      };
+      const thStyle = {
+        font: { name: 'Times New Roman', sz: 10, bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { fgColor: { rgb: '1E40AF' } },
+        alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+        border: borderThin
+      };
+      const groupStyle = {
+        font: { name: 'Times New Roman', sz: 10, bold: true, color: { rgb: '1E3A8A' } },
+        fill: { fgColor: { rgb: 'E2E8F0' } },
+        alignment: { horizontal: 'left', vertical: 'center' },
+        border: borderThin
+      };
+      const cellBase = {
+        font: { name: 'Times New Roman', sz: 10 },
+        border: borderThin,
+        alignment: { vertical: 'center' }
+      };
+      const totalStyle = {
+        font: { name: 'Times New Roman', sz: 10, bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { fgColor: { rgb: '1E3A8A' } },
+        border: borderThin,
+        alignment: { vertical: 'center' }
+      };
+
+      const aoa = [];
+      const merges = [];
+
+      aoa.push(['XÍ NGHIỆP KHAI THÁC CÔNG TRÌNH THỦY LỢI LƯƠNG TÀI']);
+      merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 17 } });
+
+      aoa.push([`BÁO CÁO TỔNG HỢP SỬ DỤNG ĐIỆN TRẠM BƠM CỤC BỘ THÁNG ${month}/${year}`]);
+      merges.push({ s: { r: 1, c: 0 }, e: { r: 1, c: 17 } });
+
+      const vatText = VAT_ENABLED ? `VAT ${VAT_PERCENT}%` : 'Không tính VAT';
+      aoa.push([`Đơn giá: BT ${fmtNum(PRICE_BT)} đ/kWh | CD ${fmtNum(PRICE_CD)} đ/kWh | TD ${fmtNum(PRICE_TD)} đ/kWh (${vatText})`]);
+      merges.push({ s: { r: 2, c: 0 }, e: { r: 2, c: 17 } });
+
+      aoa.push([]);
+
+      aoa.push([
+        'STT', 'Tên trạm bơm', 'Mã KH', 'Mã KH mới',
+        'Điện Năng (kWh)', '', '', '', '', '', '',
+        'Thấp điểm (%)',
+        'Thành Tiền (VNĐ)', '', '',
+        'Ghi chú', 'Giờ bơm', 'CS BQ (kW)'
+      ]);
+      aoa.push([
+        '', '', '', '',
+        'Tổng Điện Bơm', '', '', '', 'AS (kWh)', 'Tổng ĐB+AS', 'PK (SLVC)',
+        '',
+        'Tiền CSPK', 'Tiền ĐB+AS', 'Tổng Tiền',
+        '', '', ''
+      ]);
+      aoa.push([
+        '', '', '', '',
+        'BT', 'CD', 'TD', 'Tổng', '', '', '',
+        '', '', '', '', '', '', ''
+      ]);
+
+      [0, 1, 2, 3, 11, 15, 16, 17].forEach(c => merges.push({ s: { r: 4, c }, e: { r: 6, c } }));
+      merges.push({ s: { r: 4, c: 4 }, e: { r: 4, c: 10 } });
+      merges.push({ s: { r: 4, c: 12 }, e: { r: 4, c: 14 } });
+      merges.push({ s: { r: 5, c: 4 }, e: { r: 5, c: 7 } });
+      [8, 9, 10, 12, 13, 14].forEach(c => merges.push({ s: { r: 5, c }, e: { r: 6, c } }));
+
+      const dataRowIndices = [];
+      const groupRowIndices = [];
+      let sumBT = 0, sumCD = 0, sumTD = 0, sumDB = 0, sumAS = 0, sumDBAS = 0, sumSLVC = 0, sumCSPK = 0, sumTienDBAS = 0, sumTien = 0, sumHours = 0;
+
+      const extraGroups = [...new Set(stations.map(s => s.group))].filter(g => !GROUP_ORDER.includes(g));
+      const allGroups = [...GROUP_ORDER, ...extraGroups];
+
+      allGroups.forEach(groupName => {
+        const rows = stations.filter(s => s.group === groupName);
+        if (rows.length === 0) return;
+
+        const grIdx = aoa.length;
+        groupRowIndices.push(grIdx);
+        aoa.push([groupName, ...Array(17).fill('')]);
+        merges.push({ s: { r: grIdx, c: 0 }, e: { r: grIdx, c: 17 } });
+
+        rows.forEach((s, idx) => {
+          const c = calcRow(s);
+          sumBT += c.bt; sumCD += c.cd; sumTD += c.td; sumDB += c.tongDB;
+          sumAS += c.as; sumDBAS += c.tongDBAS; sumSLVC += c.slvc;
+          sumCSPK += c.cspk; sumTienDBAS += c.tienDBAS; sumTien += c.tongTien;
+          sumHours += c.hours;
+
+          const rIdx = aoa.length;
+          const excelRow = rIdx + 1;
+          dataRowIndices.push(rIdx);
+
+          aoa.push([
+            s.stt || String(idx + 1),
+            s.name || '',
+            s.makh || '',
+            s.makhNew || '',
+            c.bt,
+            c.cd,
+            c.td,
+            { t: 'n', f: `SUM(E${excelRow}:G${excelRow})`, v: c.tongDB },
+            c.as,
+            { t: 'n', f: `H${excelRow}+I${excelRow}`, v: c.tongDBAS },
+            c.slvc,
+            { t: 'n', f: `IF(H${excelRow}>0,G${excelRow}/H${excelRow},0)`, v: c.tongDB > 0 ? c.td / c.tongDB : 0 },
+            c.cspk,
+            { t: 'n', f: `ROUND((E${excelRow}*${PRICE_BT}+F${excelRow}*${PRICE_CD}+G${excelRow}*${PRICE_TD})*${VAT_RATE},0)`, v: c.tienDBAS },
+            { t: 'n', f: `M${excelRow}+N${excelRow}`, v: c.tongTien },
+            s.note || '',
+            c.hours,
+            { t: 'n', f: `IF(Q${excelRow}>0,J${excelRow}/Q${excelRow},0)`, v: c.csbq }
+          ]);
+        });
+      });
+
+      const totalRowIdx = aoa.length;
+      aoa.push([
+        'TỔNG CỘNG LƯƠNG TÀI', '', '', '',
+        sumBT, sumCD, sumTD, sumDB, sumAS, sumDBAS, sumSLVC,
+        sumDB > 0 ? sumTD / sumDB : 0,
+        sumCSPK, sumTienDBAS, sumTien,
+        '', sumHours, ''
+      ]);
+      merges.push({ s: { r: totalRowIdx, c: 0 }, e: { r: totalRowIdx, c: 3 } });
+
+      aoa.push([]);
+      const sigDateIdx = aoa.length;
+      aoa.push(['', '', '', '', '', '', '', '', '', '', '', `Lương Tài, ngày ${day} tháng ${month} năm ${year}`]);
+      merges.push({ s: { r: sigDateIdx, c: 11 }, e: { r: sigDateIdx, c: 17 } });
+
+      const sigTitleIdx = aoa.length;
+      aoa.push(['', 'NGƯỜI LẬP BIỂU', '', '', '', '', '', '', '', '', '', 'PHÓ GIÁM ĐỐC XÍ NGHIỆP']);
+      merges.push({ s: { r: sigTitleIdx, c: 1 }, e: { r: sigTitleIdx, c: 5 } });
+      merges.push({ s: { r: sigTitleIdx, c: 11 }, e: { r: sigTitleIdx, c: 17 } });
+
+      aoa.push([]); aoa.push([]); aoa.push([]);
+      const sigNameIdx = aoa.length;
+      aoa.push(['', creator, '', '', '', '', '', '', '', '', '', director]);
+      merges.push({ s: { r: sigNameIdx, c: 1 }, e: { r: sigNameIdx, c: 5 } });
+      merges.push({ s: { r: sigNameIdx, c: 11 }, e: { r: sigNameIdx, c: 17 } });
+
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!merges'] = merges;
+      ws['!cols'] = [
+        { wch: 6 }, { wch: 26 }, { wch: 16 }, { wch: 20 },
+        { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 11 },
+        { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 11 },
+        { wch: 13 }, { wch: 14 }, { wch: 15 }, { wch: 18 },
+        { wch: 10 }, { wch: 10 }
+      ];
+
+      const setCellStyle = (r, c, style, z) => {
+        const addr = XLSX.utils.encode_cell({ r, c });
+        if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+        ws[addr].s = style;
+        if (z) ws[addr].z = z;
+      };
+
+      setCellStyle(0, 0, titleStyle);
+      setCellStyle(1, 0, titleStyle);
+      setCellStyle(2, 0, subTitleStyle);
+
+      for (let r = 4; r <= 6; r++) {
+        for (let c = 0; c <= 17; c++) setCellStyle(r, c, thStyle);
+      }
+      groupRowIndices.forEach(r => {
+        for (let c = 0; c <= 17; c++) setCellStyle(r, c, groupStyle);
+      });
+      dataRowIndices.forEach(r => {
+        for (let c = 0; c <= 17; c++) {
+          const isRight = [4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16, 17].includes(c);
+          const isCenter = [0, 2, 3, 11].includes(c);
+          const align = isRight ? 'right' : (isCenter ? 'center' : 'left');
+          const numFmt = c === 11 ? '0.0%' : (c === 17 ? '#,##0.00' : (isRight ? '#,##0' : undefined));
+          setCellStyle(r, c, { ...cellBase, alignment: { horizontal: align, vertical: 'center' } }, numFmt);
+        }
+      });
+      for (let c = 0; c <= 17; c++) {
+        const isRight = [4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 16].includes(c);
+        const numFmt = c === 11 ? '0.0%' : (isRight ? '#,##0' : undefined);
+        setCellStyle(totalRowIdx, c, { ...totalStyle, alignment: { horizontal: isRight ? 'right' : 'center', vertical: 'center' } }, numFmt);
+      }
+
+      setCellStyle(sigDateIdx, 11, { font: { name: 'Times New Roman', sz: 10, italic: true }, alignment: { horizontal: 'center' } });
+      setCellStyle(sigTitleIdx, 1, { font: { name: 'Times New Roman', sz: 11, bold: true }, alignment: { horizontal: 'center' } });
+      setCellStyle(sigTitleIdx, 11, { font: { name: 'Times New Roman', sz: 11, bold: true }, alignment: { horizontal: 'center' } });
+      setCellStyle(sigNameIdx, 1, { font: { name: 'Times New Roman', sz: 11, bold: true }, alignment: { horizontal: 'center' } });
+      setCellStyle(sigNameIdx, 11, { font: { name: 'Times New Roman', sz: 11, bold: true }, alignment: { horizontal: 'center' } });
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, `T${month}_${year}`);
+      XLSX.writeFile(wb, `BaoCao_Dien_TBCB_LuongTai_T${month}_${year}.xlsx`);
+      showToast(`Đã xuất file Excel tháng ${month}/${year} thành công!`, 'success');
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      updateTableHeading();
+      loadCloudMeta();
+      cloudState.role = 'none';
+      cloudState.cluster = 'ALL';
+      cloudState.canEdit = false;
+      cloudState.inputVisible = false;
+      updateRoleUI();
+      populateSelects();
+      renderTable();
+      updateFormPreview();
+      if (cloudState.firebaseConfigJson) {
+        connectRealtimeCloud();
+      }
+
+      // Chọn nhanh trạm bơm từ dropdown
+      document.getElementById('inp-quick-select').addEventListener('change', (e) => {
+        const id = e.target.value;
+        if (id) {
+          loadStationToForm(id);
+        } else {
+          resetForm();
+        }
+      });
+
+      // Xuất Excel
+      document.getElementById('btn-export-excel').addEventListener('click', exportToExcel);
+
+      // Xem trước khi nhập
+      ['inp-bt', 'inp-cd', 'inp-td', 'inp-hours', 'inp-as', 'inp-slvc', 'inp-cspk'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateFormPreview);
+      });
+
+      // Submit Form
+      document.getElementById('entry-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!canMutateData('lưu số liệu')) return;
+        const id = document.getElementById('inp-id').value;
+        const makh = document.getElementById('inp-makh').value.trim();
+        const name = document.getElementById('inp-name').value.trim();
+        const bt = num(document.getElementById('inp-bt').value);
+        const cd = num(document.getElementById('inp-cd').value);
+        const td = num(document.getElementById('inp-td').value);
+        const hours = num(document.getElementById('inp-hours').value);
+        const as = num(document.getElementById('inp-as').value);
+        const slvc = num(document.getElementById('inp-slvc').value);
+        const cspk = num(document.getElementById('inp-cspk').value);
+        const note = document.getElementById('inp-note').value.trim();
+
+        let target = id ? stations.find(s => s.id === id) : stations.find(s => s.makh.toLowerCase() === makh.toLowerCase());
+        if (target && !canManageGroup(target.group)) {
+          showToast(`Mã PIN hiện tại chỉ được nhập/sửa trạm thuộc ${cloudState.actor}!`, 'error');
+          return;
+        }
+        if (target) {
+          target.makh = makh;
+          target.name = name;
+          target.bt = bt;
+          target.cd = cd;
+          target.td = td;
+          target.hours = hours;
+          target.as = as;
+          target.slvc = slvc;
+          target.cspk = cspk;
+          target.note = note;
+          showToast(`Đã cập nhật số liệu trạm "${name}"`, 'success');
+        } else {
+          const newStation = {
+            id: 'custom_' + Date.now(),
+            group: GROUP_ORDER[0],
+            stt: String(stations.length + 1),
+            name,
+            makh,
+            makhNew: '',
+            bt,
+            cd,
+            td,
+            as,
+            slvc,
+            cspk,
+            note,
+            hours
+          };
+          stations.push(newStation);
+          populateSelects();
+          showToast(`Đã thêm mới trạm "${name}"`, 'success');
+        }
+        saveData();
+        renderTable();
+        resetForm();
+      });
+
+      document.getElementById('btn-reset-form').addEventListener('click', resetForm);
+
+      const exitCustomBtn = document.getElementById('btn-exit-custom-template');
+      if (exitCustomBtn) {
+        exitCustomBtn.addEventListener('click', () => {
+          renderCustomTemplateView(null);
+          showToast('Đã quay lại bảng tổng hợp mặc định.', 'info');
+        });
+      }
+
+      // Chọn cụm quản lý từ menu trên cùng
+      const clusterSel = document.getElementById('header-cluster-select');
+      if (clusterSel) {
+        clusterSel.addEventListener('change', (e) => {
+          activeCluster = e.target.value || 'ALL';
+          document.getElementById('filter-commune').value = 'ALL';
+          updateTableHeading();
+          renderTable();
+          const cInfo = CLUSTER_GROUPS[activeCluster];
+          if (cInfo) {
+            showToast(`Đang hiển thị: ${cInfo.label}`, 'info');
+          }
+        });
+      }
+
+      // Lọc bảng
+      document.getElementById('filter-search').addEventListener('input', renderTable);
+      document.getElementById('filter-commune').addEventListener('change', renderTable);
+
+      // Xóa số liệu tháng
+      document.getElementById('btn-clear-month').addEventListener('click', () => {
+        if (!canMutateData('xóa số liệu tháng')) return;
+        openConfirm(
+          'Xóa toàn bộ số liệu tháng?',
+          'Tất cả chỉ số BT, CD, TD, AS, SLVC, CSPK và Giờ bơm sẽ được đưa về 0. Danh sách 15 xã và trạm bơm vẫn được giữ nguyên.',
+          () => {
+            stations.forEach(s => {
+              if (!canManageGroup(s.group)) return;
+              s.bt = 0; s.cd = 0; s.td = 0; s.as = 0; s.slvc = 0; s.cspk = 0; s.hours = 0; s.note = '';
+            });
+            saveData();
+            resetForm();
+            showToast('Đã xóa sạch số liệu tháng về 0!', 'info');
+          }
+        );
+      });
+
+      // Quản lý & Thêm mẫu mới
+      const loadTemplates = () => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY_TEMPLATES);
+          customTemplates = raw ? JSON.parse(raw) : [];
+        } catch (e) {
+          customTemplates = [];
+        }
+      };
+      const saveTemplates = () => {
+        try {
+          localStorage.setItem(STORAGE_KEY_TEMPLATES, JSON.stringify(customTemplates));
+        } catch (e) {
+          console.error('Lỗi lưu danh sách mẫu:', e);
+        }
+      };
+
+      const renderTemplatesList = () => {
+        const listEl = document.getElementById('templates-list');
+        if (!listEl) return;
+
+        let html = '';
+        if (customTemplates.length === 0) {
+          html = '<p class="text-xs text-slate-400 text-center py-4">Chưa có mẫu nào được thêm từ thiết bị.</p>';
+        }
+
+        customTemplates.forEach(tpl => {
+          html += `
+            <div class="flex items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 transition">
+              <div class="min-w-0">
+                <p class="text-sm font-bold text-slate-800 truncate">${tpl.name}</p>
+                <p class="text-[11px] text-slate-500">${Array.isArray(tpl.data) ? tpl.data.length : 0} trạm bơm • Lưu lúc ${tpl.createdAt || ''}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-tpl-apply="${tpl.id}" class="btn-apply-tpl px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer">Nạp</button>
+                <button type="button" data-tpl-delete="${tpl.id}" class="btn-delete-tpl p-1.5 rounded-lg text-red-600 hover:bg-red-50 transition cursor-pointer" title="Xóa mẫu">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        });
+
+        listEl.innerHTML = html;
+
+        listEl.querySelectorAll('.btn-apply-tpl').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (!canMutateData('nạp mẫu báo cáo')) return;
+            const tplId = btn.getAttribute('data-tpl-apply');
+            const isDefault = tplId === 'DEFAULT_T10';
+            const tpl = isDefault ? null : customTemplates.find(t => t.id === tplId);
+            const tplName = isDefault ? 'Mẫu mặc định Tháng 10' : (tpl ? tpl.name : '');
+            const tplData = isDefault ? DEFAULT_DATA : (tpl ? tpl.data : null);
+            if (!tplData) return;
+
+            openConfirm(
+              `Nạp "${tplName}"?`,
+              'Toàn bộ dữ liệu hiện tại trên bảng sẽ được thay thế bằng dữ liệu của mẫu này.',
+              () => {
+                if (Array.isArray(tplData) && tplData.length > 0) {
+                  stations = JSON.parse(JSON.stringify(tplData));
+                  saveData();
+                  populateSelects();
+                  renderTable();
+                }
+                resetForm();
+                if (tpl && tpl.sheetSnapshot) {
+                  renderCustomTemplateView(tpl);
+                } else {
+                  renderCustomTemplateView(null);
+                }
+                closeTemplatesModal();
+                showToast(`Đã nạp "${tplName}" thành công!`, 'success');
+              }
+            );
+          });
+        });
+
+        listEl.querySelectorAll('.btn-delete-tpl').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const tplId = btn.getAttribute('data-tpl-delete');
+            const tpl = customTemplates.find(t => t.id === tplId);
+            if (!tpl) return;
+            openConfirm(
+              'Xóa mẫu đã lưu?',
+              `Bạn có chắc chắn muốn xóa mẫu "${tpl.name}" không?`,
+              () => {
+                customTemplates = customTemplates.filter(t => t.id !== tplId);
+                saveTemplates();
+                renderTemplatesList();
+                showToast(`Đã xóa mẫu "${tpl.name}"`, 'info');
+              }
+            );
+          });
+        });
+
+        lucide.createIcons();
+      };
+
+      const templatesModal = document.getElementById('templates-modal');
+      const openTemplatesModal = () => {
+        loadTemplates();
+        renderTemplatesList();
+        templatesModal.classList.remove('hidden');
+        templatesModal.classList.add('flex');
+      };
+      const closeTemplatesModal = () => {
+        templatesModal.classList.add('hidden');
+        templatesModal.classList.remove('flex');
+      };
+
+      document.getElementById('btn-open-templates').addEventListener('click', openTemplatesModal);
+      document.getElementById('btn-close-templates-modal').addEventListener('click', closeTemplatesModal);
+      document.getElementById('btn-cancel-templates').addEventListener('click', closeTemplatesModal);
+
+      const tplFileInput = document.getElementById('inp-template-file');
+      const tplFileLabel = document.getElementById('inp-template-file-label');
+      if (tplFileInput && tplFileLabel) {
+        tplFileInput.addEventListener('change', () => {
+          const f = tplFileInput.files && tplFileInput.files[0];
+          tplFileLabel.textContent = f ? f.name : 'Chọn file từ thiết bị (.json, .xlsx, .xls)';
+          const nameInput = document.getElementById('inp-template-name');
+          if (f && nameInput && !nameInput.value.trim()) {
+            nameInput.value = f.name.replace(/\.(json|xlsx|xls)$/i, '');
+          }
+        });
+      }
+
+      document.getElementById('add-template-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const nameInput = document.getElementById('inp-template-name');
+        const fileInput = document.getElementById('inp-template-file');
+        const file = fileInput && fileInput.files && fileInput.files[0];
+        if (!file) {
+          showToast('Vui lòng chọn file mẫu từ thiết bị (.json, .xlsx, .xls)!', 'error');
+          return;
+        }
+        const name = (nameInput.value.trim() || file.name.replace(/\.(json|xlsx|xls)$/i, ''));
+        const ext = (file.name.split('.').pop() || '').toLowerCase();
+
+        const saveNewTpl = (parsedData, sheetSnapshot = null) => {
+          if ((!Array.isArray(parsedData) || parsedData.length === 0) && !sheetSnapshot) {
+            showToast('File không có dữ liệu trạm bơm hợp lệ!', 'error');
+            return;
+          }
+          loadTemplates();
+          const newTpl = {
+            id: 'tpl_' + Date.now(),
+            name,
+            createdAt: new Date().toLocaleString('vi-VN'),
+            data: Array.isArray(parsedData) ? parsedData : [],
+            sheetSnapshot: sheetSnapshot || null
+          };
+          customTemplates.unshift(newTpl);
+          saveTemplates();
+          nameInput.value = '';
+          fileInput.value = '';
+          if (tplFileLabel) tplFileLabel.textContent = 'Chọn file từ thiết bị (.json, .xlsx, .xls)';
+          renderTemplatesList();
+
+          // Tự động cập nhật ngay khung nội dung "Bảng Tổng hợp sử dụng điện" theo đúng định dạng, công thức & bố cục mẫu mới
+          if (newTpl.sheetSnapshot) {
+            renderCustomTemplateView(newTpl);
+            if (Array.isArray(newTpl.data) && newTpl.data.length > 0) {
+              stations = JSON.parse(JSON.stringify(newTpl.data));
+              saveData();
+              populateSelects();
+              renderTable();
+            }
+            closeTemplatesModal();
+            showToast(`Đã thêm & áp dụng mẫu "${name}" (giữ nguyên định dạng, công thức & bố cục)!`, 'success');
+          } else {
+            stations = JSON.parse(JSON.stringify(newTpl.data));
+            saveData();
+            populateSelects();
+            renderTable();
+            renderCustomTemplateView(null);
+            closeTemplatesModal();
+            showToast(`Đã thêm & nạp mẫu "${name}" (${newTpl.data.length} trạm)!`, 'success');
+          }
+        };
+
+        if (ext === 'json') {
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(reader.result);
+              const list = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.stations) ? parsed.stations : []);
+              saveNewTpl(list);
+            } catch (err) {
+              showToast('File JSON không đúng định dạng!', 'error');
+            }
+          };
+          reader.readAsText(file);
+        } else if (ext === 'xlsx' || ext === 'xls') {
+          if (typeof XLSX === 'undefined') {
+            showToast('Chưa tải được thư viện đọc file Excel!', 'error');
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = (evt) => {
+            try {
+              const wb = XLSX.read(evt.target.result, { type: 'array', cellStyles: true, cellFormula: true, cellNF: true });
+              const ws = wb.Sheets[wb.SheetNames[0]];
+              const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+              const merges = Array.isArray(ws['!merges']) ? ws['!merges'] : [];
+              const styles = {};
+              const formulas = {};
+              const colWidths = Array.isArray(ws['!cols'])
+                ? ws['!cols'].map(c => (c && c.wpx) ? c.wpx : ((c && c.wch) ? Math.round(c.wch * 7.5) : 0))
+                : [];
+
+              Object.keys(ws).forEach(addr => {
+                if (addr.startsWith('!')) return;
+                const cell = ws[addr];
+                if (!cell) return;
+                const pos = XLSX.utils.decode_cell(addr);
+                const key = `${pos.r}_${pos.c}`;
+                if (cell.f) {
+                  formulas[key] = cell.f;
+                }
+                if (cell.s) {
+                  const st = {};
+                  if (cell.s.font) {
+                    if (cell.s.font.bold) st.bold = true;
+                    if (cell.s.font.italic) st.italic = true;
+                    if (cell.s.font.sz) st.sz = cell.s.font.sz;
+                    if (cell.s.font.color && cell.s.font.color.rgb) st.color = hexFromArgb(cell.s.font.color.rgb);
+                  }
+                  if (cell.s.fill && cell.s.fill.fgColor && cell.s.fill.fgColor.rgb) {
+                    st.bg = hexFromArgb(cell.s.fill.fgColor.rgb);
+                  }
+                  if (cell.s.alignment && cell.s.alignment.horizontal) {
+                    st.align = cell.s.alignment.horizontal;
+                  }
+                  if (Object.keys(st).length > 0) styles[key] = st;
+                }
+              });
+
+              const sheetSnapshot = {
+                sheetName: wb.SheetNames[0],
+                rows,
+                merges,
+                styles,
+                formulas,
+                colWidths
+              };
+              const parsed = [];
+              let currentGroup = GROUP_ORDER[0];
+              rows.forEach((r, idx) => {
+                if (!Array.isArray(r) || r.every(c => String(c).trim() === '')) return;
+                const c0 = String(r[0] || '').trim();
+                const c1 = String(r[1] || '').trim();
+                const c2 = String(r[2] || '').trim();
+                if (/^[IVX]+\./.test(c0) && !c1 && !c2) {
+                  currentGroup = c0;
+                  return;
+                }
+                if (!c2 || !/^PA/i.test(c2)) return;
+                parsed.push({
+                  id: 'tpl_row_' + Date.now() + '_' + idx,
+                  group: currentGroup,
+                  stt: c0 || String(parsed.length + 1),
+                  name: c1 || c2,
+                  makh: c2,
+                  makhNew: String(r[3] || '').trim(),
+                  bt: num(r[4]),
+                  cd: num(r[5]),
+                  td: num(r[6]),
+                  as: num(r[8]),
+                  slvc: num(r[10]),
+                  cspk: num(r[12]),
+                  note: String(r[15] || '').trim(),
+                  hours: num(r[16])
+                });
+              });
+              saveNewTpl(parsed, sheetSnapshot);
+            } catch (err) {
+              console.error(err);
+              showToast('Không thể đọc file Excel. Hãy kiểm tra lại định dạng!', 'error');
+            }
+          };
+          reader.readAsArrayBuffer(file);
+        } else {
+          showToast('Chỉ hỗ trợ file .json, .xlsx hoặc .xls!', 'error');
+        }
+      });
+
+
+      // Modal Đồng bộ & Quyền
+      const cloudModal = document.getElementById('cloud-settings-modal');
+      const openCloudModal = () => {
+        const actorEl = document.getElementById('cloud-actor-name');
+        const pinEl = document.getElementById('cloud-pin-input');
+        const roomEl = document.getElementById('cloud-room-id');
+        const fbEl = document.getElementById('cloud-firebase-json');
+        const lockEl = document.getElementById('cloud-period-locked');
+        if (actorEl) actorEl.value = cloudState.actor || '';
+        if (pinEl) pinEl.value = '';
+        if (roomEl) roomEl.value = cloudState.roomId || 'luongtai_main';
+        if (fbEl) fbEl.value = cloudState.firebaseConfigJson || '';
+        if (lockEl) lockEl.checked = Boolean(cloudState.periodLocked);
+        updateRoleUI();
+        renderAuditLogs();
+        cloudModal.classList.remove('hidden');
+        cloudModal.classList.add('flex');
+      };
+      const closeCloudModal = () => {
+        cloudModal.classList.add('hidden');
+        cloudModal.classList.remove('flex');
+      };
+
+      document.getElementById('btn-open-cloud-modal').addEventListener('click', openCloudModal);
+      document.getElementById('btn-close-cloud-modal').addEventListener('click', closeCloudModal);
+
+      document.getElementById('btn-unlock-edit').addEventListener('click', () => {
+        const enteredPin = document.getElementById('cloud-pin-input').value.trim().toLowerCase();
+        const roleCfg = PIN_ROLES[enteredPin];
+        if (!roleCfg) {
+          showToast('Mã PIN không hợp lệ!', 'error');
+          return;
+        }
+        cloudState.pin = enteredPin;
+        cloudState.role = roleCfg.role;
+        cloudState.cluster = roleCfg.cluster || 'ALL';
+        cloudState.canEdit = true;
+        cloudState.actor = roleCfg.actor;
+        cloudState.inputVisible = (roleCfg.role === 'admin');
+
+        if (roleCfg.cluster && document.getElementById('header-cluster-select')) {
+          activeCluster = roleCfg.cluster;
+          document.getElementById('header-cluster-select').value = roleCfg.cluster;
+          document.getElementById('filter-commune').value = 'ALL';
+          updateTableHeading();
+          populateSelects();
+          renderTable();
+        }
+
+        saveCloudMeta();
+        updateRoleUI();
+        appendAuditLog(`Đăng nhập bằng PIN ${roleCfg.label}`);
+        showToast(`Xác thực thành công: ${roleCfg.label}`, 'success');
+      });
+
+      const guestEditBtn = document.getElementById('btn-guest-edit-now');
+      if (guestEditBtn) {
+        guestEditBtn.addEventListener('click', () => {
+          if (cloudState.role !== 'guest' && cloudState.role !== 'admin') return;
+          cloudState.inputVisible = true;
+          saveCloudMeta();
+          updateRoleUI();
+          closeCloudModal();
+          document.getElementById('input-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+          showToast('Đã mở khung Nhập liệu nhanh trạm bơm.', 'success');
+        });
+      }
+
+      document.getElementById('btn-lock-readonly').addEventListener('click', () => {
+        cloudState.pin = '';
+        cloudState.role = 'none';
+        cloudState.cluster = 'ALL';
+        cloudState.canEdit = false;
+        cloudState.inputVisible = false;
+        cloudState.actor = 'Chưa xác thực';
+        saveCloudMeta();
+        updateRoleUI();
+        showToast('Đã khóa PIN và ẩn khung nhập liệu nhanh.', 'info');
+      });
+
+      document.getElementById('cloud-period-locked').addEventListener('change', (e) => {
+        if (!cloudState.canEdit) {
+          e.target.checked = cloudState.periodLocked;
+          showToast('Cần mở khóa PIN chỉnh sửa trước khi đổi trạng thái khóa kỳ!', 'error');
+          return;
+        }
+        cloudState.periodLocked = e.target.checked;
+        saveCloudMeta();
+        updateRoleUI();
+        pushCloudSnapshot(cloudState.periodLocked ? 'Khóa kỳ báo cáo' : 'Mở khóa kỳ báo cáo');
+        showToast(cloudState.periodLocked ? 'Đã khóa kỳ báo cáo!' : 'Đã mở khóa kỳ báo cáo!', 'info');
+      });
+
+      document.getElementById('btn-connect-cloud').addEventListener('click', () => {
+        const actor = document.getElementById('cloud-actor-name').value.trim();
+        const roomId = (document.getElementById('cloud-room-id').value || 'luongtai_main').trim();
+        const jsonCfg = document.getElementById('cloud-firebase-json').value.trim();
+
+        if (actor) cloudState.actor = actor;
+        cloudState.roomId = roomId;
+        cloudState.firebaseConfigJson = jsonCfg;
+        saveCloudMeta();
+        connectRealtimeCloud();
+      });
+
+      document.getElementById('btn-export-snapshot').addEventListener('click', () => {
+        const snapshot = {
+          exportedAt: new Date().toISOString(),
+          roomId: cloudState.roomId,
+          stations,
+          prices: { bt: PRICE_BT, cd: PRICE_CD, td: PRICE_TD, vatEnabled: VAT_ENABLED, vatPercent: VAT_PERCENT },
+          logs: auditLogs
+        };
+        const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `dien-luongtai-${cloudState.roomId}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('Đã tải bản sao JSON!', 'success');
+      });
+
+      document.getElementById('input-import-snapshot').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file || !canMutateData('nạp bản sao JSON')) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(reader.result);
+            if (Array.isArray(parsed.stations) && parsed.stations.length > 0) {
+              stations = parsed.stations;
+              localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(stations));
+            }
+            if (parsed.prices) {
+              PRICE_BT = num(parsed.prices.bt);
+              PRICE_CD = num(parsed.prices.cd);
+              PRICE_TD = num(parsed.prices.td);
+              VAT_ENABLED = Boolean(parsed.prices.vatEnabled);
+              VAT_PERCENT = num(parsed.prices.vatPercent);
+              applyPriceVars();
+              savePrices();
+            }
+            populateSelects();
+            renderTable();
+            updateFormPreview();
+            pushCloudSnapshot(`Nạp dữ liệu từ file ${file.name}`);
+            showToast('Đã nạp dữ liệu JSON thành công!', 'success');
+          } catch (err) {
+            showToast('File JSON không hợp lệ!', 'error');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      // Toggle extra fields
+      document.getElementById('btn-toggle-extra').addEventListener('click', () => {
+        const extra = document.getElementById('extra-fields');
+        extra.classList.toggle('hidden');
+        extra.classList.toggle('grid');
+      });
+
+      // Config change (khi đổi tháng/năm thì nạp đúng bảng dữ liệu của tháng đó)
+      ['cfg-month', 'cfg-year'].forEach(id => {
+        document.getElementById(id).addEventListener('change', () => {
+          saveConfig();
+          loadDataForCurrentPeriod(true);
+        });
+      });
+      ['cfg-day', 'cfg-creator', 'cfg-director'].forEach(id => {
+        document.getElementById(id).addEventListener('change', saveConfig);
+      });
+
+      // Confirm modal
+      document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirm);
+      document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') confirmCallback();
+        closeConfirm();
+      });
+
+      // Price modal
+      const priceModal = document.getElementById('price-settings-modal');
+      const openPriceModal = () => {
+        if (cloudState.role !== 'admin') {
+          showToast('Chỉ mã PIN Admin mới được mở "Cài đặt giá điện"!', 'error');
+          return;
+        }
+        if (!priceModal) return;
+        document.getElementById('set-price-bt').value = PRICE_BT;
+        document.getElementById('set-price-cd').value = PRICE_CD;
+        document.getElementById('set-price-td').value = PRICE_TD;
+        document.getElementById('set-vat-enabled').checked = VAT_ENABLED;
+        document.getElementById('set-vat-percent').value = VAT_PERCENT;
+        priceModal.classList.remove('hidden');
+        priceModal.classList.add('flex');
+      };
+      const closePriceModal = () => {
+        if (!priceModal) return;
+        priceModal.classList.add('hidden');
+        priceModal.classList.remove('flex');
+      };
+
+      document.getElementById('btn-open-price-settings').addEventListener('click', openPriceModal);
+      document.getElementById('btn-close-price-modal').addEventListener('click', closePriceModal);
+      document.getElementById('btn-cancel-prices').addEventListener('click', closePriceModal);
+
+      document.getElementById('btn-reset-prices').addEventListener('click', () => {
+        document.getElementById('set-price-bt').value = DEFAULT_PRICE_BT;
+        document.getElementById('set-price-cd').value = DEFAULT_PRICE_CD;
+        document.getElementById('set-price-td').value = DEFAULT_PRICE_TD;
+        document.getElementById('set-vat-enabled').checked = true;
+        document.getElementById('set-vat-percent').value = DEFAULT_VAT_PERCENT;
+      });
+
+      document.getElementById('btn-save-prices').addEventListener('click', () => {
+        PRICE_BT = Math.max(0, num(document.getElementById('set-price-bt').value));
+        PRICE_CD = Math.max(0, num(document.getElementById('set-price-cd').value));
+        PRICE_TD = Math.max(0, num(document.getElementById('set-price-td').value));
+        VAT_ENABLED = document.getElementById('set-vat-enabled').checked;
+        VAT_PERCENT = Math.max(0, num(document.getElementById('set-vat-percent').value));
+
+        applyPriceVars();
+        savePrices();
+        updateFormPreview();
+        renderTable();
+        closePriceModal();
+        showToast('Đã lưu cài đặt giá điện mới và tính lại toàn bộ bảng!', 'success');
+      });
+
+      // Modal Thêm mới Mã KH / Trạm bơm
+      const addCustomerModal = document.getElementById('add-customer-modal');
+      const openAddCustomerModal = () => {
+        if (!canMutateData('thêm mã khách hàng')) return;
+        document.getElementById('add-customer-form').reset();
+        document.getElementById('add-multiplier').value = 1;
+        addCustomerModal.classList.remove('hidden');
+        addCustomerModal.classList.add('flex');
+        setTimeout(() => document.getElementById('add-makh').focus(), 50);
+      };
+      const closeAddCustomerModal = () => {
+        addCustomerModal.classList.add('hidden');
+        addCustomerModal.classList.remove('flex');
+      };
+
+      document.getElementById('btn-open-add-customer').addEventListener('click', openAddCustomerModal);
+      document.getElementById('btn-close-add-modal').addEventListener('click', closeAddCustomerModal);
+      document.getElementById('btn-cancel-add').addEventListener('click', closeAddCustomerModal);
+
+      document.getElementById('add-customer-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const group = document.getElementById('add-group').value || GROUP_ORDER[0];
+        const makh = document.getElementById('add-makh').value.trim();
+        const makhNew = document.getElementById('add-makh-new').value.trim();
+        const name = document.getElementById('add-name').value.trim();
+        const multiplier = Math.max(1, num(document.getElementById('add-multiplier').value) || 1);
+        const bt = num(document.getElementById('add-bt').value) * multiplier;
+        const cd = num(document.getElementById('add-cd').value) * multiplier;
+        const td = num(document.getElementById('add-td').value) * multiplier;
+        const hours = num(document.getElementById('add-hours').value);
+
+        if (!makh || !name) {
+          showToast('Vui lòng nhập đầy đủ Mã khách hàng và Tên trạm bơm!', 'error');
+          return;
+        }
+
+        const existed = stations.some(s => s.makh.toLowerCase() === makh.toLowerCase());
+        if (existed) {
+          showToast(`Mã khách hàng "${makh}" đã tồn tại trong danh sách!`, 'error');
+          return;
+        }
+
+        const newStation = {
+          id: 'custom_' + Date.now(),
+          group,
+          stt: String(stations.length + 1),
+          name,
+          makh,
+          makhNew,
+          bt,
+          cd,
+          td,
+          as: 0,
+          slvc: 0,
+          cspk: 0,
+          note: multiplier > 1 ? `HSN: x${multiplier}` : '',
+          hours
+        };
+
+        stations.push(newStation);
+        saveData();
+        populateSelects();
+        renderTable();
+        closeAddCustomerModal();
+        showToast(`Đã thêm mới "${name}" (${makh}) thành công!`, 'success');
+      });
+    });
+  </script>
+</body>
+</html>
