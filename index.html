@@ -146,10 +146,10 @@ main tbody tr:hover { filter: brightness(.97); }
         </div>
         <div>
           <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight">
-            ĐIỆN TRẠM BƠM CỤC BỘ - LƯƠNG TÀI
+            XÍ NGHIỆP KHAI THÁC CÔNG TRÌNH THỦY LỢI LƯƠNG TÀI
           </h1>
           <p class="text-xs sm:text-sm text-blue-100 font-medium">
-            Xí nghiệp Khai thác Công trình Thủy lợi Lương Tài
+            Web APP ứng dụng theo dõi điều hành
           </p>
         </div>
       </div>
@@ -172,7 +172,7 @@ main tbody tr:hover { filter: brightness(.97); }
         </span>
         <button id="btn-open-cloud-modal" class="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md border border-indigo-400 transition cursor-pointer">
           <i data-lucide="cloud-cog" class="w-4 h-4"></i>
-          <span>Đồng bộ & Quyền</span>
+          <span>Đăng nhập & Chỉnh sửa</span>
         </button>
         <button id="btn-open-add-customer" class="hidden inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-600 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md border border-sky-400 transition cursor-pointer">
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
@@ -194,7 +194,7 @@ main tbody tr:hover { filter: brightness(.97); }
     </div>
   </header>
 
-  <!-- Modal Đồng bộ & Quyền (Đơn giản theo mã PIN) -->
+  <!-- Modal Đăng nhập & Chỉnh sửa (Đơn giản theo mã PIN) -->
   <div id="cloud-settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 transform transition-all max-h-[90vh] flex flex-col">
       <div class="bg-gradient-to-r from-indigo-700 to-brand-700 px-5 py-4 flex items-center justify-between text-white shrink-0">
@@ -203,7 +203,7 @@ main tbody tr:hover { filter: brightness(.97); }
             <i data-lucide="key-round" class="w-5 h-5 text-indigo-200"></i>
           </div>
           <div>
-            <h3 class="text-base font-bold leading-tight">Đồng bộ & Quyền truy cập</h3>
+            <h3 class="text-base font-bold leading-tight">Đăng nhập & Chỉnh sửa</h3>
             <p class="text-xs text-indigo-100">Đăng nhập để nhập số liệu theo cụm quản lý</p>
           </div>
         </div>
@@ -770,7 +770,7 @@ main tbody tr:hover { filter: brightness(.97); }
 
   <footer class="bg-white border-t border-slate-200 py-4 mt-6">
     <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-      <span>Hệ thống quản lý điện Trạm bơm cục bộ - Xí nghiệp KTCTTL Lương Tài</span>
+      <span>Web app đang trong quá trình phát triển và hoàn thiện</span>
       <span id="footer-price-info">Đơn giá áp dụng: BT 1.987đ | CD 3.640đ | TD 1.300đ | VAT 8%</span>
     </div>
   </footer>
@@ -1382,7 +1382,7 @@ main tbody tr:hover { filter: brightness(.97); }
         return false;
       }
       if (!cloudState.canEdit || cloudState.role === 'none') {
-        showToast(`Vui lòng đăng nhập tại "Đồng bộ & Quyền" để ${actionLabel}.`, 'error');
+        showToast(`Vui lòng đăng nhập tại "Đăng nhập & Chỉnh sửa" để ${actionLabel}.`, 'error');
         return false;
       }
       return true;
@@ -2536,7 +2536,7 @@ main tbody tr:hover { filter: brightness(.97); }
       });
 
 
-      // Modal Đồng bộ & Quyền
+      // Modal Đăng nhập & Chỉnh sửa
       const cloudModal = document.getElementById('cloud-settings-modal');
       const openCloudModal = () => {
         const actorEl = document.getElementById('cloud-actor-name');
@@ -2870,6 +2870,23 @@ document.addEventListener('DOMContentLoaded', () => {
       `<td class="${td}"></td>`.repeat(4) + `<td class="${td}">${out('NT')}</td><td class="${td}">${out('OT')}</td><td class="${td}"></td></tr>`;
   };
 
+  const checkPumpColumn = (el, c) => {
+    let end = 0, error = null;
+    const full = [];
+    for (let r = 0; r < PUMP_ROWS; r++) {
+      const input = el.querySelector(`[data-key="r${r}_${c}"]`);
+      const x = parsePump(input.value);
+      let message = '';
+      if (end >= 24 && input.value.trim()) message = 'đã đủ 24 giờ, hãy chuyển sang ngày hôm sau và nhập từ 0 giờ';
+      else if (x === null) message = `"${input.value}" sai cú pháp (ví dụ 7-12=3)`;
+      else if (x && x.from < end) message = `giờ phải tăng dần, "${input.value}" phải bắt đầu từ ${String(end).replace('.', ',')} giờ trở đi`;
+      // ô trống nằm dưới mốc 24 giờ thì khóa
+      full.push({ input, locked: end >= 24 && !input.value.trim(), message });
+      if (message && !error) error = { input, message };
+      if (x && !message) end = x.to;
+    }
+    return { full, error };
+  };
   const views = {
     sld: { title: 'SẢN LƯỢNG TIÊU THỤ ĐIỆN TRẠM BƠM ĐẦU MỐI', table: sldTable },
     gio: {
@@ -2915,13 +2932,16 @@ document.addEventListener('DOMContentLoaded', () => {
         <button type="button" class="hidden px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">Lưu số liệu</button>
       </div>
       <div class="overflow-x-auto"><table class="w-full border-collapse text-sm">${v.table()}</table></div>
-      <p class="text-xs text-slate-500">Đăng nhập tại "Đồng bộ & Quyền" để nhập số liệu.</p></div>`;
+      <p class="text-xs text-slate-500">Đăng nhập tại "Đăng nhập & Chỉnh sửa" để nhập số liệu.</p></div>`;
     main.after(el);
     v.date = el.querySelector('input[type=date]');
     v.button = el.querySelector('button');
     v.inputs = [...el.querySelectorAll('input[data-key]')];
     v.inputs.forEach(i => i.addEventListener('input', () => { v.dirty.add(i.dataset.key); totals(id); }));
     v.date.addEventListener('change', () => subscribe(id));
+    if (id === 'gio') v.inputs.forEach(i => i.addEventListener('change', () => {
+      if (i.title) showToast(`${PUMPS[Number(i.dataset.key.split('_')[1])]}: ${i.title}.`, 'error');
+    }));
     v.button.addEventListener('click', () => save(id));
   });
 
@@ -2992,6 +3012,13 @@ document.addEventListener('DOMContentLoaded', () => {
           const x = parsePump(g.querySelector(`[data-key="r${r}_${c}"]`).value);
           if (x && x.machines) { hours += x.to - x.from; machine += (x.to - x.from) * x.machines; }
         }
+        const canEdit = Boolean(fb?.auth.currentUser?.email?.endsWith('@luongtai.xn'));
+        checkPumpColumn(g, c).full.forEach(({ input, locked, message }) => {
+          input.disabled = !canEdit || locked;
+          input.placeholder = canEdit && locked ? 'Đủ 24 giờ' : '';
+          input.style.borderColor = message ? '#dc2626' : '';
+          input.title = message;
+        });
         g.querySelector(`[data-hours="${c}"]`).textContent = round(hours);
         g.querySelector(`[data-machine="${c}"]`).textContent = round(machine);
       });
@@ -3034,14 +3061,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (id === 'gio') {
       for (let c = 0; c < PUMPS.length; c++) {
-        const spans = [];
-        for (let r = 0; r < PUMP_ROWS; r++) {
-          const i = v.el.querySelector(`[data-key="r${r}_${c}"]`);
-          const x = parsePump(i.value);
-          if (x === null) { i.focus(); return showToast(`${PUMPS[c]}: "${i.value}" sai cú pháp (ví dụ 7-12=3).`, 'error'); }
-          if (x && spans.some(y => x.from < y.to && y.from < x.to)) { i.focus(); return showToast(`${PUMPS[c]}: khung giờ "${i.value}" bị trùng.`, 'error'); }
-          if (x) spans.push(x);
-        }
+        const { error } = checkPumpColumn(v.el, c);
+        if (error) { error.input.focus(); return showToast(`${PUMPS[c]}: ${error.message}.`, 'error'); }
       }
     }
     for (const i of v.inputs.filter(x => v.dirty.has(x.dataset.key))) {
@@ -3445,7 +3466,7 @@ document.addEventListener('DOMContentLoaded', () => {
       Object.entries(views).forEach(([id, v]) => {
         v.button.classList.toggle('hidden', !ok);
         v.inputs.forEach(i => i.disabled = !ok);
-        if (!ok) { v.dirty.clear(); fill(id); }
+        if (!ok) { v.dirty.clear(); fill(id); } else totals(id);
       });
     });
   }, 300);
