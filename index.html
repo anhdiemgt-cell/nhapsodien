@@ -178,6 +178,8 @@ main tbody tr:hover { filter: brightness(.97); }
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
           <span>Thêm mã KH</span>
         </button>
+        <button type="button" id="btn-quick-import" class="hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs sm:text-sm shadow-md transition cursor-pointer bg-emerald-600 hover:bg-emerald-700">Nhập số từ Excel</button>
+        <input type="file" id="quick-import-file" accept=".xlsx,.xls" class="hidden" />
         <button id="btn-open-price-settings" class="hidden inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md border border-amber-400 transition cursor-pointer">
           <i data-lucide="settings" class="w-4 h-4"></i>
           <span>Cài đặt giá điện</span>
@@ -1438,7 +1440,7 @@ main tbody tr:hover { filter: brightness(.97); }
       });
 
       // Menu quản trị: chỉ Admin mới thấy
-      ['btn-open-add-customer', 'btn-open-price-settings', 'btn-open-templates'].forEach(id => {
+      ['btn-open-add-customer', 'btn-open-price-settings', 'btn-open-templates', 'btn-quick-import'].forEach(id => {
         document.getElementById(id)?.classList.toggle('hidden', cloudState.role !== 'admin');
       });
 
@@ -2743,6 +2745,67 @@ main tbody tr:hover { filter: brightness(.97); }
         pushCloudSnapshot('Cập nhật giá điện');
         closePriceModal();
         showToast('Đã lưu cài đặt giá điện mới và tính lại toàn bộ bảng!', 'success');
+      });
+
+      // Nhập số điện cục bộ từ file Excel tổng hợp (mỗi sheet một tháng)
+      const readMonthSheet = (wb, month, year, list) => {
+        const sheet = wb.SheetNames.find(n => Number((n.match(/th[aá]ng\s*(\d+)/i) || [])[1]) === month);
+        if (!sheet) return { error: `File không có sheet tháng ${month}.` };
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, defval: '', range: 0, blankrows: true });
+        const title = rows.slice(0, 6).map(r => r.join(' ')).join(' ');
+        const fileYear = Number((title.match(/năm\s*(\d{4})/i) || [])[1]);
+        if (fileYear && fileYear !== year) return { error: `Sheet "${sheet}" ghi năm ${fileYear}, web đang chọn năm ${year}.` };
+        const clean = v => String(v ?? '').trim().toUpperCase();
+        const value = v => typeof v === 'number' && v >= 0 ? v : 0;
+        const updates = new Map(), missing = [], total = { bt: 0, cd: 0, td: 0 };
+        rows.forEach((r, n) => {
+          if (!clean(r[2]).startsWith('PA') && !clean(r[3]).startsWith('PA')) return;
+          const codes = [clean(r[3]), clean(r[2])].filter(Boolean);
+          let st = null;
+          for (const code of codes) {
+            st = st || list.find(x => !updates.has(x.id) && [x.makh, x.makhNew].some(m => clean(m) === code));
+          }
+          // cột: E=BT, F=CD, G=TD, I=AS, K=PK, M=tiền CSPK, P=ghi chú, Q=giờ bơm
+          const data = { bt: value(r[4]), cd: value(r[5]), td: value(r[6]), as: value(r[8]), slvc: value(r[10]), cspk: value(r[12]), note: String(r[15] ?? '').trim(), hours: value(r[16]) };
+          if (!st) {
+            if (data.bt || data.cd || data.td || data.as) missing.push(`Dòng ${n + 1}: ${String(r[1]).trim()} (${codes[0]})`);
+            return;
+          }
+          updates.set(st.id, data);
+          Object.keys(total).forEach(k => total[k] += data[k]);
+        });
+        return { sheet, updates, missing, total };
+      };
+
+      const xlsxInput = document.getElementById('quick-import-file');
+      document.getElementById('btn-quick-import').addEventListener('click', () => {
+        if (cloudState.role !== 'admin' || !canMutateData('nhập số từ Excel')) return;
+        if (!cloudReady) { showToast('Chưa kết nối máy chủ, thử lại sau vài giây.', 'error'); return; }
+        xlsxInput.value = '';
+        xlsxInput.click();
+      });
+      xlsxInput.addEventListener('change', async () => {
+        const file = xlsxInput.files[0];
+        if (!file) return;
+        try {
+          const month = Number(document.getElementById('cfg-month').value);
+          const year = Number(document.getElementById('cfg-year').value);
+          const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+          const res = readMonthSheet(wb, month, year, stations);
+          if (res.error) { alert(res.error); return; }
+          if (!res.updates.size) { alert('Không khớp được mã khách hàng nào.'); return; }
+          const miss = res.missing.length ? `\n\nCÓ SỐ nhưng KHÔNG tìm thấy trạm trên web (${res.missing.length}):\n${res.missing.slice(0, 8).join('\n')}` : '';
+          const msg = `Sheet "${res.sheet}" → tháng ${month}/${year}\nKhớp ${res.updates.size} trạm\nBT: ${res.total.bt}   CD: ${res.total.cd}   TD: ${res.total.td}${miss}\n\nSố của tháng này trên web sẽ bị THAY bằng số trong file. Đồng ý?`;
+          if (!confirm(msg)) return;
+          stations.forEach(st => { if (res.updates.has(st.id)) Object.assign(st, res.updates.get(st.id)); });
+          saveData();
+          renderTable();
+          updateFormPreview();
+          showToast(`Đã nhập ${res.updates.size} trạm cho tháng ${month}/${year}.`, 'success');
+        } catch (e) {
+          console.error(e);
+          alert('Không đọc được file Excel.');
+        }
       });
 
       // Modal Thêm mới Mã KH / Trạm bơm
