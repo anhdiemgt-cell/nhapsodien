@@ -486,9 +486,6 @@ main tbody tr:hover { filter: brightness(.97); }
 
   <!-- Main Content -->
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-5">
-    <button type="button" id="btn-quick-import" class="hidden self-start inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs sm:text-sm shadow-md transition cursor-pointer bg-emerald-600 hover:bg-emerald-700">Nhập số từ Excel</button>
-        <input type="file" id="quick-import-file" accept=".xlsx,.xls" class="hidden" />
-
     <!-- 1. Cài đặt kỳ báo cáo -->
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
       <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
@@ -677,6 +674,8 @@ main tbody tr:hover { filter: brightness(.97); }
               <i data-lucide="save" class="w-4 h-4"></i>
               <span>Lưu / Cập nhật vào bảng</span>
             </button>
+            <button type="button" id="btn-quick-import" class="hidden inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-bold text-sm shadow-md transition cursor-pointer bg-emerald-600 hover:bg-emerald-700">Nhập số từ Excel</button>
+        <input type="file" id="quick-import-file" accept=".xlsx,.xls" class="hidden" />
             <button type="button" id="btn-reset-form" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition cursor-pointer">
               <i data-lucide="eraser" class="w-4 h-4"></i>
               <span>Làm mới</span>
@@ -3050,6 +3049,19 @@ document.addEventListener('DOMContentLoaded', () => {
     v.el.querySelector('table').parentElement.nextElementSibling?.remove(); // bỏ dòng ghi chú dưới bảng
   }
 
+  // 3 thẻ tổng hợp trên bảng đầu mối, kiểu giống phần cục bộ
+  {
+    const card = (key, label, icon, box, color) => `<div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center gap-3">
+      <div class="p-3 rounded-xl ${box} shrink-0"><i data-lucide="${icon}" class="w-6 h-6"></i></div>
+      <div class="min-w-0"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">${label}</p>
+      <p data-kpi="${key}" class="text-lg sm:text-xl font-extrabold ${color} mt-0.5">0</p></div></div>`;
+    views.sld.el.querySelector('table').parentElement.insertAdjacentHTML('beforebegin', '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">' +
+      card('total', 'Tổng điện bơm + ánh sáng (kWh)', 'zap', 'bg-blue-50 text-blue-600', 'text-blue-700') +
+      card('pct', 'Tỷ lệ thấp điểm', 'gauge', 'bg-indigo-50 text-indigo-600', 'text-indigo-700') +
+      card('hours', 'Tổng giờ bơm', 'clock', 'bg-amber-50 text-amber-600', 'text-amber-700') + '</div>');
+    window.lucide?.createIcons();
+  }
+
   function totals(id) {
     if (id === 'sld') {
       const g = views.sld.el;
@@ -3072,6 +3084,10 @@ document.addEventListener('DOMContentLoaded', () => {
       Object.entries(total).forEach(([c, v]) => put(c + 'T', v));
       put('IT', total.F ? total.E / total.F * 100 : null);
       put('OT', total.H - total.N);
+      const kpi = (key, text) => g.querySelector(`[data-kpi="${key}"]`).textContent = text;
+      kpi('total', fmtVN(total.H));
+      kpi('pct', (total.F ? fmtVN(total.E / total.F * 100) : '0') + '%');
+      kpi('hours', fmtVN(SLD.reduce((t, n, r) => t + val('J' + r), 0)) + ' giờ');
       const [y, m] = views.sld.date.value.split('-');
       g.querySelector('[data-c="prev"]').textContent = m ? `Tháng ${Number(m)}/${y - 1}` : '';
       g.querySelector('[data-sub]').textContent = `SẢN LƯỢNG TIÊU THỤ ĐIỆN TRẠM BƠM ĐẦU MỐI THÁNG ${Number(m)} NĂM ${y}`;
