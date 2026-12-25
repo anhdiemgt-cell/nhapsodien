@@ -2902,7 +2902,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (from >= to || to > 24) return null;
     return { from, to, machines: Number(m[3]) || 0 };
   };
-  const SLD = ['Minh Tân', 'Kênh Vàng I', 'Ngọc Quan', 'Ấp Dừa', 'Ngọc Trì', 'Văn Thai', 'Kênh Vàng II', 'Kênh Vàng III', 'Nhất Trai'];
+  const SLD = ['Minh Tân', 'Kênh Vàng I', 'Ngọc Quan', 'Ấp Dừa', 'Ngọc Trì', 'Văn Thai', 'Kênh Vàng II', 'Kênh Vàng III', 'Nhất Trai', 'Văn Dương'];
   // Số liệu có sẵn trong file mẫu tháng 11/2026
   const SLD_SEED = {};
   [['C', ['360','7040','1280','','','','','2100+240','']], ['D', ['120','','160','','','','','480','']], ['E', ['720','3520','','','','','','1400','']],
@@ -3357,6 +3357,117 @@ document.addEventListener('DOMContentLoaded', () => {
       console.error(e);
       showToast('Không lập được báo cáo. Kiểm tra mạng và Rules.', 'error');
     }
+  }
+
+  // Nhập số từ Excel cho sản lượng điện đầu mối (mỗi sheet một tháng, đúng bố cục file mẫu)
+  {
+    const v = views.sld;
+    v.button.insertAdjacentHTML('beforebegin', '<button type="button" data-imp class="hidden px-4 py-2 rounded-xl text-white text-sm font-bold">Nhập số từ Excel</button><input type="file" data-impfile accept=".xlsx,.xls" class="hidden">');
+    const button = v.el.querySelector('[data-imp]');
+    const file = v.el.querySelector('[data-impfile]');
+    new MutationObserver(() => button.classList.toggle('hidden', v.button.classList.contains('hidden')))
+      .observe(v.button, { attributes: true, attributeFilter: ['class'] });
+    button.classList.toggle('hidden', v.button.classList.contains('hidden'));
+    // Bỏ tiền tố TB, T.B, khoảng trắng và dấu để "TB.Ngọc Quan", "TB Âp Dừa" vẫn khớp
+    const norm = t => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/^\s*t\s*\.?\s*b\s*\.?\s*/, '').replace(/[\s.]+/g, '');
+    button.addEventListener('click', () => { file.value = ''; file.click(); });
+    // Đọc một sheet; trạm không có trong sheet thì để trống
+    function readSldSheet(wb, sheet) {
+      const cols = ['C', 'D', 'E', 'G', 'J', 'L', 'M', 'N', 'P'];
+      const values = {}, found = new Set(), unknown = [];
+      SLD.forEach((name, i) => cols.forEach(col => values[col + i] = ''));
+      sheet.rows.forEach((r, n) => {
+        const i = SLD.findIndex(name => norm(name) === norm(r[1]));
+        if (i < 0) {
+          if (typeof r[0] === 'number' && String(r[1]).trim()) unknown.push(String(r[1]).trim());
+          return;
+        }
+        found.add(i);
+        cols.forEach(col => {
+          const cell = wb.Sheets[sheet.name][col + (n + 1)];
+          const sum = cell?.f && /^[\d.+ ]+$/.test(cell.f);
+          const raw = sum ? cell.f : cell?.t === 'e' ? '' : String(cell?.v ?? '').trim();
+          values[col + i] = col === 'P' ? raw : raw.replace(/\./g, ',');
+        });
+      });
+      return { values, found, unknown };
+    }
+    const listSheets = wb => wb.SheetNames.map(name => {
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '', range: 'A1:P60', blankrows: true });
+      const head = rows.slice(0, 7).map(r => r.join(' ')).join(' ').normalize('NFC');
+      const m = head.match(/th[aá]ng\s*(\d{1,2})\s*năm\s*(\d{4})/i);
+      const byName = name.normalize('NFC').trim().match(/^(?:th[aá]ng|t)\s*(\d{1,2})/i);
+      return { name, rows, month: m ? Number(m[1]) : byName ? Number(byName[1]) : 0, year: m ? Number(m[2]) : 0 };
+    });
+
+    // Nhập một lần tất cả các tháng trong năm đang chọn (chỉ Admin)
+    button.insertAdjacentHTML('afterend', '<button type="button" data-year class="hidden px-4 py-2 rounded-xl text-white text-sm font-bold">Nhập cả năm từ Excel</button><input type="file" data-yearfile accept=".xlsx,.xls" class="hidden">');
+    const yearButton = v.el.querySelector('[data-year]');
+    const yearFile = v.el.querySelector('[data-yearfile]');
+    new MutationObserver(() => yearButton.classList.toggle('hidden', button.classList.contains('hidden') || cloudState.role !== 'admin'))
+      .observe(button, { attributes: true, attributeFilter: ['class'] });
+    yearButton.addEventListener('click', () => { yearFile.value = ''; yearFile.click(); });
+    yearFile.addEventListener('change', async () => {
+      if (!yearFile.files[0]) return;
+      const year = Number(v.date.value.slice(0, 4));
+      try {
+        const wb = XLSX.read(await yearFile.files[0].arrayBuffer(), { type: 'array' });
+        const months = new Map();
+        const notes = [];
+        listSheets(wb).forEach(sheet => {
+          if (!sheet.month || sheet.month > 12 || (sheet.year && sheet.year !== year)) return;
+          const data = readSldSheet(wb, sheet);
+          if (!data.found.size) return;
+          const total = SLD.reduce((t, n, i) => t + ['C', 'D', 'E'].reduce((a, c) => a + (calc(data.values[c + i]) || 0), 0), 0);
+          if (!SLD.some((n, i) => ['C', 'D', 'E', 'G'].some(c => calc(data.values[c + i])))) return; // tháng chưa có số
+          months.set(sheet.month, { ...data, total });
+          if (data.unknown.length) notes.push(`Tháng ${sheet.month}: không có trên web: ${data.unknown.join(', ')}`);
+        });
+        if (!months.size) return alert(`Không tìm thấy số liệu năm ${year} trong file. Kiểm tra năm đang chọn.`);
+        const sorted = [...months].sort((a, b) => a[0] - b[0]);
+        const list = sorted.map(([m, d]) => `Tháng ${m}: ${d.found.size} trạm, điện bơm ${round(d.total)} kWh`).join('\n');
+        if (!confirm(`Nhập năm ${year} lên máy chủ:\n${list}${notes.length ? '\n\n' + notes.join('\n') : ''}\n\nSố đã có của các tháng này sẽ bị THAY. Đồng ý?`)) return;
+        let done = 0;
+        for (const [m, d] of sorted) {
+          const id = `luongtai_main_sld_${year}-${String(m).padStart(2, '0')}`;
+          await fb.setDoc(fb.doc(fb.db, 'artifacts', 'luongtai_electric', 'public', 'data', 'reports', id), { values: d.values }, { merge: true });
+          done++;
+        }
+        v.dirty.clear();
+        fill('sld');
+        showToast(`Đã nhập ${done} tháng.`, 'success');
+      } catch (e) {
+        console.error(e);
+        alert('Nhập chưa xong. Kiểm tra file, mạng và tài khoản rồi thử lại.');
+      }
+    });
+    file.addEventListener('change', async () => {
+      if (!file.files[0]) return;
+      const picked = v.date.value;
+      const [year, month] = picked.split('-').map(Number);
+      try {
+        const wb = XLSX.read(await file.files[0].arrayBuffer(), { type: 'array' });
+        const sheets = listSheets(wb);
+        const sheet = sheets.find(x => x.month === month && (!x.year || x.year === year));
+        if (!sheet) return alert(`File không có số liệu tháng ${month}/${year}. Trong file có: ${sheets.map(x => `${x.name} (tháng ${x.month || '?'}/${x.year || '?'})`).join(', ')}`);
+        const { values, found } = readSldSheet(wb, sheet);
+        if (!found.size) return alert('Không tìm thấy tên trạm nào ở cột B.');
+        const missing = SLD.filter((name, i) => !found.has(i));
+        if (!confirm(`Sheet "${sheet.name}" → tháng ${month}/${year}\nĐọc được ${found.size}/${SLD.length} trạm.${missing.length ? '\nThiếu: ' + missing.join(', ') : ''}\n\nĐiền vào bảng?`)) return;
+        if (v.date.value !== picked) return;
+        v.inputs.forEach(input => {
+          const key = input.dataset.key;
+          if (!(key in values)) return;
+          input.value = values[key];
+          v.dirty.add(key);
+        });
+        totals('sld');
+        showToast('Đã điền vào bảng. Kiểm tra rồi bấm "Lưu số liệu".', 'info');
+      } catch (e) {
+        console.error(e);
+        alert('Không đọc được file Excel.');
+      }
+    });
   }
 
   const open = id => {
