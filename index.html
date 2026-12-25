@@ -178,8 +178,7 @@ main tbody tr:hover { filter: brightness(.97); }
           <i data-lucide="plus-circle" class="w-4 h-4"></i>
           <span>Thêm mã KH</span>
         </button>
-        <button type="button" id="btn-quick-import" class="hidden inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs sm:text-sm shadow-md transition cursor-pointer bg-emerald-600 hover:bg-emerald-700">Nhập số từ Excel</button>
-        <input type="file" id="quick-import-file" accept=".xlsx,.xls" class="hidden" />
+        
         <button id="btn-open-price-settings" class="hidden inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md border border-amber-400 transition cursor-pointer">
           <i data-lucide="settings" class="w-4 h-4"></i>
           <span>Cài đặt giá điện</span>
@@ -487,6 +486,8 @@ main tbody tr:hover { filter: brightness(.97); }
 
   <!-- Main Content -->
   <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 lg:px-8 py-5 space-y-5">
+    <button type="button" id="btn-quick-import" class="hidden self-start inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-white font-bold text-xs sm:text-sm shadow-md transition cursor-pointer bg-emerald-600 hover:bg-emerald-700">Nhập số từ Excel</button>
+        <input type="file" id="quick-import-file" accept=".xlsx,.xls" class="hidden" />
 
     <!-- 1. Cài đặt kỳ báo cáo -->
     <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
@@ -2950,6 +2951,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     return { full, error };
   };
+  // Định dạng số kiểu Việt Nam: 1.234.567,89
+  const fmtVN = n => (Math.round(n * 100) / 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+  const fmtExpr = text => String(text ?? '').split('+').map(part => {
+    const t = part.replace(/\s/g, '').replace(/^=/, '');
+    if (t === '' || /^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(t)) return t;
+    const n = parse(t);
+    return n === null ? part : n.toLocaleString('vi-VN', { maximumFractionDigits: 4 });
+  }).join('+');
   const views = {
     sld: { title: 'SẢN LƯỢNG TIÊU THỤ ĐIỆN TRẠM BƠM ĐẦU MỐI', table: sldTable },
     gio: {
@@ -2990,8 +2999,8 @@ document.addEventListener('DOMContentLoaded', () => {
     el.className = 'hidden flex-1 max-w-[1600px] w-full mx-auto px-3 py-5';
     el.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
       <h2 class="text-center font-extrabold text-slate-800">${v.title}</h2>
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <label class="text-sm font-semibold">Ngày <input type="date" value="${today}" class="ml-1 px-2 py-1 rounded border border-slate-300"></label>
+      <div class="flex flex-wrap items-center justify-start gap-2">
+        <label class="text-sm font-semibold mr-2">Ngày <input type="date" value="${today}" class="ml-1 px-2 py-1 rounded border border-slate-300"></label>
         <button type="button" class="hidden px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">Lưu số liệu</button>
       </div>
       <div class="overflow-x-auto"><table class="w-full border-collapse text-sm">${v.table()}</table></div>
@@ -3002,6 +3011,7 @@ document.addEventListener('DOMContentLoaded', () => {
     v.inputs = [...el.querySelectorAll('input[data-key]')];
     v.inputs.forEach(i => i.addEventListener('input', () => { v.dirty.add(i.dataset.key); totals(id); }));
     v.date.addEventListener('change', () => subscribe(id));
+    if (id === 'sld') v.inputs.filter(i => !i.dataset.key.startsWith('P')).forEach(i => i.addEventListener('change', () => i.value = fmtExpr(i.value)));
     if (id === 'gio') v.inputs.forEach(i => i.addEventListener('change', () => {
       if (i.title) showToast(`${PUMPS[Number(i.dataset.key.split('_')[1])]}: ${i.title}.`, 'error');
     }));
@@ -3045,7 +3055,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const g = views.sld.el;
       const raw = k => g.querySelector(`[data-key="${k}"]`).value;
       const val = k => calc(raw(k)) || 0;
-      const put = (k, v) => g.querySelector(`[data-c="${k}"]`).textContent = v === null ? '' : round(v);
+      const put = (k, v) => g.querySelector(`[data-c="${k}"]`).textContent = v === null ? '' : fmtVN(v);
       const total = { C: 0, D: 0, E: 0, F: 0, H: 0, N: 0 };
       SLD.forEach((name, r) => {
         const F = val('C' + r) + val('D' + r) + val('E' + r);
@@ -3100,7 +3110,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const fill = id => {
     const v = views[id];
-    v.inputs.forEach(i => { if (!v.dirty.has(i.dataset.key)) i.value = show(v.data[i.dataset.key]); });
+    v.inputs.forEach(i => { if (!v.dirty.has(i.dataset.key)) i.value = id === 'sld' && !i.dataset.key.startsWith('P') ? fmtExpr(v.data[i.dataset.key]) : show(v.data[i.dataset.key]); });
     totals(id);
   };
   const ref = id => fb.doc(fb.db, 'artifacts', 'luongtai_electric', 'public', 'data', 'reports', `luongtai_main_${id}_${views[id].date.value}`);
@@ -3346,7 +3356,7 @@ document.addEventListener('DOMContentLoaded', () => {
       rows.forEach(t => Object.keys(total).forEach(k => total[k] += t[k]));
       const line = (stt, name, t, cls = '') => `<tr class="${cls}"><td class="${td}">${stt}</td><th class="${td} whitespace-nowrap" style="text-align:left">${name}</th>` +
         [t.C, t.D, t.E, t.F, t.G, t.H, t.F ? t.E / t.F * 100 : null, t.J, t.J ? t.FJ / t.J : null, t.L, t.N, t.H - t.N]
-          .map(v => `<td class="${td}">${v === null ? '' : round(v)}</td>`).join('') + '</tr>';
+          .map(v => `<td class="${td}">${v === null ? '' : fmtVN(v)}</td>`).join('') + '</tr>';
       const heads = ['Giá 1', 'Giá 2', 'Giá 3', 'Tổng', 'AS TB, VP', 'Tổng Đ.bơm + AS', 'Thấp điểm (%)', 'Giờ bơm', 'CS bơm bình quân (Kw)', 'CS phản kháng', `Cùng kỳ năm ${year - 1}`, 'So sánh tăng giảm'];
       Q('out').innerHTML = `<p class="text-center font-bold text-slate-800">${title}</p>
         <p class="text-sm text-slate-600">Cộng từ ${found.length}/${months.length} tháng đã lưu: tháng ${found.sort((a, b) => a - b).join(', ')}.</p>
@@ -3362,7 +3372,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Nhập số từ Excel cho sản lượng điện đầu mối (mỗi sheet một tháng, đúng bố cục file mẫu)
   {
     const v = views.sld;
-    v.button.insertAdjacentHTML('beforebegin', '<button type="button" data-imp class="hidden px-4 py-2 rounded-xl text-white text-sm font-bold">Nhập số từ Excel</button><input type="file" data-impfile accept=".xlsx,.xls" class="hidden">');
+    v.button.insertAdjacentHTML('afterend', '<button type="button" data-imp class="hidden px-4 py-2 rounded-xl text-white text-sm font-bold">Nhập số từ Excel</button><input type="file" data-impfile accept=".xlsx,.xls" class="hidden">');
     const button = v.el.querySelector('[data-imp]');
     const file = v.el.querySelector('[data-impfile]');
     new MutationObserver(() => button.classList.toggle('hidden', v.button.classList.contains('hidden')))
@@ -3458,7 +3468,7 @@ document.addEventListener('DOMContentLoaded', () => {
         v.inputs.forEach(input => {
           const key = input.dataset.key;
           if (!(key in values)) return;
-          input.value = values[key];
+          input.value = key.startsWith('P') ? values[key] : fmtExpr(values[key]);
           v.dirty.add(key);
         });
         totals('sld');
@@ -3507,8 +3517,8 @@ document.addEventListener('DOMContentLoaded', () => {
     for (let r = heading.length; r <= range.e.r; r++) {
       for (let c = 0; c <= range.e.c; c++) {
         const cell = ws[XLSX.utils.encode_cell({ r, c })];
-        if (cell && typeof cell.v === 'string' && /^-?\d+(,\d+)?$/.test(cell.v)) {
-          cell.v = Number(cell.v.replace(',', '.'));
+        if (cell && typeof cell.v === 'string' && /^-?([1-9]\d{0,2}(\.\d{3})+|\d+)(,\d+)?$/.test(cell.v)) {
+          cell.v = Number(cell.v.replace(/\./g, '').replace(',', '.'));
           cell.t = 'n';
         }
       }
@@ -3597,7 +3607,7 @@ document.addEventListener('DOMContentLoaded', () => {
           border: { top: line, bottom: line, left: line, right: line }
         };
         if (isHead || isTotal) cell.s.fill = { patternType: 'solid', fgColor: { rgb: isHead ? 'F1F5F9' : 'FFFBEB' } };
-        if (cell.t === 'n' && !Number.isInteger(cell.v)) cell.z = '0.00';
+        if (cell.t === 'n') cell.z = Number.isInteger(cell.v) ? '#,##0' : '#,##0.00';
       }
     }
   };
