@@ -14,6 +14,8 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -76,41 +78,106 @@
       z-index: 30;
     }
   </style>
-<style>
-/* Giao diện các menu: mỗi mục một màu */
-body > nav { background: linear-gradient(180deg,#f8fbff,#eef5fc); gap: .6rem; padding: .7rem; }
-body > nav button { border-radius: 999px; background: #fff; color: #334155; border: 1px solid #dbe6f1; transition: transform .15s, box-shadow .15s, background-color .2s; }
-body > nav button:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(30,64,120,.15); }
-body > nav button.bg-indigo-600 { background: linear-gradient(135deg,#0b5cad,#0e8f9e); color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(11,92,173,.3); }
-body > nav button:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
-body > nav button::before { margin-right: .4rem; }
-body > nav button[data-tab="nuoc"]::before { content: "🌊"; }
-body > nav button[data-tab="mua"]::before { content: "🌧️"; }
-body > nav button[data-tab="gio"]::before { content: "⏱️"; }
-body > nav button[data-tab="sld"]::before { content: "⚡"; }
-body > nav button[data-tab="dien"]::before { content: "💡"; }
+<style id="unified-theme-css">
+  /* Thanh menu đồng nhất */
+  body > nav {
+    background: #ffffff;
+    border-bottom: 1px solid #cbd5e1;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+  }
+  body > nav button {
+    border-radius: 8px;
+    height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 700;
+    border: 1px solid #cbd5e1;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  body > nav button.bg-indigo-600 {
+    background: #1d4ed8 !important;
+    color: #ffffff !important;
+    border-color: #1e40af !important;
+  }
 
-section[data-view] { --a: #0b5cad; --b: #0e8f9e; --soft: #eef7fb; --edge: #d5e6f0; }
-section[data-view="mua"] { --a: #3447a8; --b: #2f80d0; --soft: #f0f3fd; --edge: #dbe1f6; }
-section[data-view="gio"] { --a: #0f6b5c; --b: #1f9d72; --soft: #eefaf4; --edge: #d3ebdf; }
-section[data-view="sld"] { --a: #8a4b08; --b: #c77d0a; --soft: #fff8ea; --edge: #f1e2c2; }
-section[data-view] > div { border-color: var(--edge); border-radius: 20px; box-shadow: 0 10px 30px rgba(20,50,90,.08); }
-section[data-view] h2 { background: linear-gradient(135deg,var(--a),var(--b)); color: #fff; padding: .8rem 1rem; border-radius: 14px; letter-spacing: .01em; }
-section[data-view] .overflow-x-auto { border: 1px solid var(--edge); border-radius: 14px; }
-section[data-view] table { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
-section[data-view] th, section[data-view] td { border: 0; border-right: 1px solid var(--edge); border-bottom: 1px solid var(--edge); padding: .5rem .6rem; }
-section[data-view] tr > :last-child { border-right: 0; }
-section[data-view] tr:last-child > * { border-bottom: 0; }
-section[data-view] tr.bg-slate-100, section[data-view] tr.bg-slate-100 > th { background: var(--soft); color: var(--a); }
-section[data-view] tr.bg-amber-50 > * { background: var(--soft); color: var(--a); font-weight: 800; }
-section[data-view] tbody tr:not(.bg-slate-100):not(.bg-amber-50):hover > * { background: var(--soft); }
-section[data-view] input, section[data-view] select { border-radius: 10px; transition: border-color .15s, box-shadow .15s; }
-section[data-view] input:not(:disabled) { background: #fff; border-color: var(--edge); }
-section[data-view] input:focus, section[data-view] select:focus { outline: none; border-color: var(--b); box-shadow: 0 0 0 3px color-mix(in srgb, var(--b) 25%, transparent); }
-section[data-view] button { background: linear-gradient(135deg,var(--a),var(--b)); border-radius: 999px; transition: transform .15s, box-shadow .15s; }
-section[data-view] button:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(20,50,90,.22); }
-main tbody tr:hover { filter: brightness(.97); }
-@media (prefers-reduced-motion: reduce) { body > nav button, section[data-view] button { transition: none; transform: none !important; } }
+  /* Khung 4 tab đầu mối đồng nhất với tab cục bộ */
+  section[data-view] > div,
+  section[data-view] .mt-4.bg-white {
+    border-color: #cbd5e1 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+  }
+  section[data-view] h2 {
+    background: #1e3a8a !important;
+    color: #ffffff !important;
+    font-size: 15px !important;
+    padding: 10px 14px !important;
+    border-radius: 8px !important;
+    letter-spacing: 0.01em;
+  }
+
+  /* Bảng & kích thước ô vừa phải */
+  main table,
+  section[data-view] table {
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  main th, main td,
+  section[data-view] th, section[data-view] td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 6px 8px !important;
+    min-height: 36px;
+    vertical-align: middle;
+  }
+  section[data-view] tr.bg-slate-100,
+  section[data-view] tr.bg-slate-100 > th {
+    background: #eff6ff !important;
+    color: #1e3a8a !important;
+    font-size: 12px;
+  }
+  section[data-view] tr.bg-amber-50 > * {
+    background: #fffbeb !important;
+    color: #92400e !important;
+    font-weight: 700;
+  }
+
+  /* Ô nhập liệu gọn, không bị vỡ bố cục */
+  section[data-view] input:not([type="date"]):not([type="time"]):not([type="number"]),
+  section[data-view] select {
+    height: 32px;
+    border-radius: 6px !important;
+    font-size: 13px;
+  }
+  section[data-view] input[data-key] {
+    width: 92px;
+    min-width: 84px;
+    text-align: right;
+  }
+  section[data-view="gio"] input[data-key] {
+    width: 108px;
+    min-width: 100px;
+    text-align: center;
+  }
+  section[data-view="sld"] input[data-key^="P"] {
+    width: 140px;
+    min-width: 130px;
+    text-align: left;
+  }
+
+  /* Nút trong các tab đồng nhất bo góc */
+  section[data-view] button {
+    background: #1d4ed8;
+    color: #ffffff;
+    height: 36px;
+    border-radius: 8px !important;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  section[data-view] button:hover {
+    background: #1e40af;
+  }
 </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
@@ -809,6 +876,35 @@ main tbody tr:hover { filter: brightness(.97); }
 
     const getPeriodStorageKey = (periodKey = getPeriodKey()) => `${STORAGE_KEY_MONTHLY_PREFIX}${periodKey}`;
 
+
+    // Đưa lựa chọn tháng/năm ra ngay thẻ Bảng Tổng hợp sử dụng điện.
+    // Giữ các trường cấu hình nội bộ trong DOM để không ảnh hưởng chức năng xuất báo cáo.
+    const movePeriodSelectorsToTable = () => {
+      const settings = document.querySelector('main > section');
+      const month = document.getElementById('cfg-month');
+      const year = document.getElementById('cfg-year');
+      const toolbar = document.querySelector('#filter-search')?.parentElement?.parentElement;
+      if (!settings || !month || !year || !toolbar || document.getElementById('table-period-selectors')) return;
+      const monthField = month.closest('div');
+      const yearField = year.closest('div');
+      const controls = document.createElement('div');
+      controls.id = 'table-period-selectors';
+      controls.className = 'flex flex-wrap items-center gap-2';
+      controls.innerHTML = '<span class="text-xs font-bold text-slate-600">Xem dữ liệu:</span>';
+      [monthField, yearField].forEach((field, index) => {
+        if (!field) return;
+        field.className = 'flex items-center gap-1';
+        const label = field.querySelector('label');
+        if (label) label.className = 'text-xs font-semibold text-slate-600 whitespace-nowrap';
+        const select = field.querySelector('select, input');
+        if (select) select.className = 'px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold focus:ring-2 focus:ring-brand-500 outline-none';
+        controls.appendChild(field);
+      });
+      toolbar.insertBefore(controls, toolbar.firstChild);
+      settings.classList.add('hidden');
+    };
+    movePeriodSelectorsToTable();
+
     const updateTableHeading = () => {
       const el = document.getElementById('table-heading-title');
       if (!el) return;
@@ -988,7 +1084,9 @@ main tbody tr:hover { filter: brightness(.97); }
       thua: { role: 'guest', label: 'Khách - Cụm Thứa', cluster: 'THUA', actor: 'Cụm Thứa' },
       vanduong: { role: 'guest', label: 'Khách - Cụm Văn Dương', cluster: 'VAN_DUONG', actor: 'Cụm Văn Dương' },
       minhtan: { role: 'guest', label: 'Khách - Cụm Minh Tân', cluster: 'MINH_TAN', actor: 'Cụm Minh Tân' },
-      kenhvang: { role: 'guest', label: 'Khách - Cụm Kênh Vàng', cluster: 'KENH_VANG', actor: 'Cụm Kênh Vàng' }
+      kenhvang: { role: 'guest', label: 'Khách - Cụm Kênh Vàng', cluster: 'KENH_VANG', actor: 'Cụm Kênh Vàng' },
+      nhattrai: { role: 'guest', label: 'Trạm Nhất Trai', cluster: 'MINH_TAN', actor: 'Trạm Nhất Trai' },
+      tonghop: { role: 'guest', label: 'Tổng hợp', cluster: 'ALL', actor: 'Tổng hợp' }
     };
 
     let cloudState = {
@@ -1829,6 +1927,8 @@ main tbody tr:hover { filter: brightness(.97); }
         });
       });
 
+      window.stations = stations;
+      if (typeof window.syncAllCharts === 'function') window.syncAllCharts();
       lucide.createIcons();
     };
 
@@ -2564,18 +2664,49 @@ main tbody tr:hover { filter: brightness(.97); }
       document.getElementById('btn-open-cloud-modal').addEventListener('click', openCloudModal);
       document.getElementById('btn-close-cloud-modal').addEventListener('click', closeCloudModal);
 
-      document.getElementById('btn-unlock-edit').addEventListener('click', async () => {
-        const email = document.getElementById('cloud-email-input').value.trim().toLowerCase();
-        const password = document.getElementById('cloud-pin-input').value;
-        if (!fb) { showToast('Chưa kết nối máy chủ, thử lại sau vài giây.', 'error'); return; }
+      const emailEl = document.getElementById('cloud-email-input');
+      const passEl = document.getElementById('cloud-pin-input');
+      const loginBtn = document.getElementById('btn-unlock-edit');
+      // Dòng báo lỗi nằm ngay trong cửa sổ đăng nhập
+      passEl.parentElement.insertAdjacentHTML('afterend', '<p id="login-error" role="alert" class="hidden text-sm font-bold text-red-600"></p>');
+      const loginError = (text = '') => {
+        const el = document.getElementById('login-error');
+        el.textContent = text;
+        el.classList.toggle('hidden', !text);
+      };
+
+      const doLogin = async () => {
+        if (loginBtn.disabled) return;
+        const email = emailEl.value.trim().toLowerCase();
+        const password = passEl.value;
+        loginError();
+        if (!email || !password) return loginError('Vui lòng nhập đủ email và mật khẩu.');
+        if (!fb) return loginError('Chưa kết nối máy chủ, thử lại sau vài giây.');
+        loginBtn.disabled = true;
         try {
-          await fb.signInWithEmailAndPassword(fb.auth, email, password);
-          document.getElementById('cloud-pin-input').value = '';
-          showToast('Đăng nhập thành công', 'success');
+          const cred = await fb.signInWithEmailAndPassword(fb.auth, email, password);
+          passEl.value = '';
+          applyUser(cred.user);
+          if (cloudState.role === 'none') return loginError('Tài khoản này chưa được cấp quyền nhập liệu.');
+          if (cloudState.role === 'admin') return showToast('Đăng nhập thành công', 'success'); // admin: giữ cửa sổ
+          document.getElementById('btn-guest-edit-now')?.click(); // tài khoản cụm: mở khung nhập liệu
+          closeCloudModal();
         } catch (e) {
-          showToast('Sai email hoặc mật khẩu!', 'error');
+          loginError(e.code === 'auth/network-request-failed' ? 'Lỗi mạng, chưa đăng nhập được.'
+            : e.code === 'auth/too-many-requests' ? 'Sai quá nhiều lần, hãy chờ một lát rồi thử lại.'
+            : 'Sai email hoặc mật khẩu!');
+          passEl.select();
+        } finally {
+          loginBtn.disabled = false;
         }
+      };
+
+      loginBtn.addEventListener('click', doLogin);
+      [emailEl, passEl].forEach(el => {
+        el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doLogin(); } });
+        el.addEventListener('input', () => loginError());
       });
+      document.getElementById('btn-open-cloud-modal').addEventListener('click', () => loginError());
 
       const guestEditBtn = document.getElementById('btn-guest-edit-now');
       if (guestEditBtn) {
@@ -2890,7 +3021,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const RAIN_ROWS = k => [k, k + '2', k + '3'];
   const ALL_ROWS = [...RAIN_ROWS('dem'), ...RAIN_ROWS('ngay')];
-  const PUMPS = ['Nhất Trai', 'Kênh Vàng 1', 'Kênh Vàng 2', 'Kênh Vàng 3', 'Ấp Dừa', 'Minh Tân', 'Văn Thai', 'Ngọc Quan', 'Ngọc Trì'];
+  const PUMPS = ['Nhất Trai', 'Kênh Vàng 1', 'Kênh Vàng 2', 'Kênh Vàng 3', 'Ấp Dừa', 'Minh Tân', 'Văn Thai', 'Ngọc Quan', 'Ngọc Trì', 'Văn Dương'];
   const PUMP_ROWS = 12;
   // "7-12=3": bơm từ 7 đến 12 giờ, 3 máy. NCĐ, TD không tính giờ.
   const parsePump = text => {
@@ -3049,16 +3180,19 @@ document.addEventListener('DOMContentLoaded', () => {
     v.el.querySelector('table').parentElement.nextElementSibling?.remove(); // bỏ dòng ghi chú dưới bảng
   }
 
-  // 3 thẻ tổng hợp trên bảng đầu mối, kiểu giống phần cục bộ
+  // 3 thẻ tổng hợp kéo ra ngoài thẻ "SẢN LƯỢNG TIÊU THỤ ĐIỆN TRẠM BƠM ĐẦU MỐI..."
   {
     const card = (key, label, icon, box, color) => `<div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex items-center gap-3">
       <div class="p-3 rounded-xl ${box} shrink-0"><i data-lucide="${icon}" class="w-6 h-6"></i></div>
       <div class="min-w-0"><p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">${label}</p>
       <p data-kpi="${key}" class="text-lg sm:text-xl font-extrabold ${color} mt-0.5">0</p></div></div>`;
-    views.sld.el.querySelector('table').parentElement.insertAdjacentHTML('beforebegin', '<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">' +
-      card('total', 'Tổng điện bơm + ánh sáng (kWh)', 'zap', 'bg-blue-50 text-blue-600', 'text-blue-700') +
-      card('pct', 'Tỷ lệ thấp điểm', 'gauge', 'bg-indigo-50 text-indigo-600', 'text-indigo-700') +
-      card('hours', 'Tổng giờ bơm', 'clock', 'bg-amber-50 text-amber-600', 'text-amber-700') + '</div>');
+    const sldCard = views.sld.el.querySelector(':scope > div.rounded-2xl');
+    if (sldCard) {
+      sldCard.insertAdjacentHTML('beforebegin', '<div data-sld-kpi class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">' +
+        card('total', 'Tổng điện bơm + ánh sáng (kWh)', 'zap', 'bg-blue-50 text-blue-600', 'text-blue-700') +
+        card('pct', 'Tỷ lệ thấp điểm', 'gauge', 'bg-indigo-50 text-indigo-600', 'text-indigo-700') +
+        card('hours', 'Tổng giờ bơm', 'clock', 'bg-amber-50 text-amber-600', 'text-amber-700') + '</div>');
+    }
     window.lucide?.createIcons();
   }
 
@@ -3111,6 +3245,7 @@ document.addEventListener('DOMContentLoaded', () => {
         g.querySelector(`[data-hours="${c}"]`).textContent = round(hours);
         g.querySelector(`[data-machine="${c}"]`).textContent = round(machine);
       });
+      updatePumpRowVisibility();
       return;
     }
     if (id !== 'mua') return;
@@ -3122,6 +3257,28 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     sums.forEach((v, i) => el.querySelector(`[data-sum="${i}"]`).textContent = round(v));
     el.querySelector('[data-avg="tong"]').textContent = round(sums.reduce((a, b) => a + b, 0) / 5);
+  }
+
+  function updatePumpRowVisibility() {
+    const g = views.gio?.el;
+    if (!g) return;
+    let maxFilled = -1;
+    for (let r = 0; r < PUMP_ROWS; r++) {
+      const hasValue = PUMPS.some((p, c) => {
+        const inp = g.querySelector(`[data-key="r${r}_${c}"]`);
+        return inp && inp.value.trim() !== '';
+      });
+      if (hasValue) maxFilled = r;
+    }
+    const visibleCount = Math.min(PUMP_ROWS, Math.max(2, maxFilled + 2));
+    for (let r = 0; r < PUMP_ROWS; r++) {
+      const firstInput = g.querySelector(`[data-key="r${r}_0"]`);
+      const tr = firstInput ? firstInput.closest('tr') : g.querySelector('table')?.rows[r + 1];
+      if (!tr) continue;
+      const hide = r >= visibleCount;
+      tr.classList.toggle('hidden', hide);
+      tr.style.display = hide ? 'none' : '';
+    }
   }
 
   const fill = id => {
@@ -3182,25 +3339,26 @@ document.addEventListener('DOMContentLoaded', () => {
       <select class="${sel}" data-r="type"><option value="thang">Theo tháng</option><option value="quy">Theo quý</option><option value="nam">Theo năm</option></select>
       <select class="${sel}" data-r="num"></select>
       <input type="number" class="${sel} w-24" data-r="year" min="2020" max="2099" value="${today.slice(0, 4)}">
-      <button type="button" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Xem tổng hợp</button>
     </div>
     <p class="text-sm font-semibold text-slate-600" data-r="note"></p>
     <div class="overflow-x-auto"><table class="w-full border-collapse text-sm" data-r="table"></table></div>`;
-  views.mua.el.appendChild(box);
+  views.mua.el.prepend(box);
   const R = name => box.querySelector(`[data-r="${name}"]`);
+  const prevMonthDate = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 1);
+  const prevYear = prevMonthDate.getFullYear();
+  const prevMonth = prevMonthDate.getMonth() + 1;
   const setNums = () => {
     const type = R('type').value;
     const count = type === 'thang' ? 12 : 4;
     R('num').classList.toggle('hidden', type === 'nam');
     R('num').innerHTML = Array.from({ length: count }, (_, i) => `<option value="${i + 1}">${type === 'thang' ? 'Tháng' : 'Quý'} ${i + 1}</option>`).join('');
-    R('num').value = type === 'quy' ? Math.ceil(Number(today.slice(5, 7)) / 3) : Number(today.slice(5, 7));
+    R('num').value = type === 'quy' ? Math.ceil(prevMonth / 3) : prevMonth;
+    R('year').value = String(prevYear);
   };
   setNums();
-  const clearReport = () => { R('table').innerHTML = ''; R('note').textContent = ''; };
-  R('type').addEventListener('change', () => { setNums(); clearReport(); });
-  R('num').addEventListener('change', clearReport);
-  R('year').addEventListener('change', clearReport);
-  box.querySelector('button').addEventListener('click', () => report());
+  R('type').addEventListener('change', () => { setNums(); report(); });
+  R('num').addEventListener('change', () => report());
+  R('year').addEventListener('change', () => report());
 
   let reportNo = 0;
   async function report() {
@@ -3239,6 +3397,7 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Không tổng hợp được. Kiểm tra mạng và Rules.', 'error');
     }
   }
+  report();
 
   const pbox = document.createElement('div');
   pbox.className = 'mt-4 bg-white rounded-2xl border border-slate-200 p-4 space-y-3';
@@ -3249,22 +3408,27 @@ document.addEventListener('DOMContentLoaded', () => {
       <input type="date" class="${pcls}" data-p="day" value="${today}">
       <input type="month" class="${pcls} hidden" data-p="month" value="${today.slice(0, 7)}">
       <input type="number" class="${pcls} w-24 hidden" data-p="year" min="2020" max="2099" value="${today.slice(0, 4)}">
-      <button type="button" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Xem báo cáo</button>
     </div>
     <div class="space-y-3" data-p="out"></div>`;
-  views.gio.el.appendChild(pbox);
+  views.gio.el.prepend(pbox);
   const P = name => pbox.querySelector(`[data-p="${name}"]`);
   P('month').type = 'hidden';
+  const prevPumpDate = new Date(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 1);
+  const prevPumpMonth = `${prevPumpDate.getFullYear()}-${String(prevPumpDate.getMonth() + 1).padStart(2, '0')}`;
+  P('month').value = prevPumpMonth;
+  P('year').value = String(prevPumpDate.getFullYear());
   const monthBox = vietMonth(P('month'));
-  monthBox.classList.add('hidden');
   const INPUT_OF = { ngay: 'day', thang: 'month', nam: 'year' };
+  P('type').value = 'thang';
+  P('day').classList.add('hidden');
+  P('month').classList.remove('hidden');
+  monthBox.classList.remove('hidden');
   P('type').addEventListener('change', () => {
     Object.entries(INPUT_OF).forEach(([t, n]) => P(n).classList.toggle('hidden', t !== P('type').value));
     monthBox.classList.toggle('hidden', P('type').value !== 'thang');
-    P('out').innerHTML = '';
+    pumpReport();
   });
-  Object.values(INPUT_OF).forEach(n => P(n).addEventListener('change', () => P('out').innerHTML = ''));
-  pbox.querySelector('button').addEventListener('click', () => pumpReport());
+  Object.values(INPUT_OF).forEach(n => P(n).addEventListener('change', () => pumpReport()));
 
   let pumpNo = 0;
   async function pumpReport() {
@@ -3314,33 +3478,56 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Không lập được báo cáo. Kiểm tra mạng và Rules.', 'error');
     }
   }
+  pumpReport();
 
   const qbox = document.createElement('div');
-  qbox.className = 'mt-4 bg-white rounded-2xl border border-slate-200 p-4 space-y-3';
+  qbox.className = 'mb-4 bg-white rounded-2xl border border-slate-200 p-4 space-y-3';
   const qcls = 'px-2 py-1 rounded border border-slate-300 bg-white text-sm';
   const thisYear = Number(today.slice(0, 4));
   qbox.innerHTML = `<h2 class="text-center font-extrabold text-slate-800">BÁO CÁO THEO QUÝ, NĂM</h2>
     <div class="flex flex-wrap items-center gap-2">
-      <select class="${qcls}" data-q="type"><option value="quy">Theo quý</option><option value="nam">Theo năm</option></select>
+      <select class="${qcls}" data-q="type"><option value="thang">Theo tháng</option><option value="quy">Theo quý</option><option value="nam">Theo năm</option></select>
       <select class="${qcls}" data-q="num">${[1, 2, 3, 4].map(n => `<option value="${n}">Quý ${n}</option>`).join('')}</select>
       <select class="${qcls}" data-q="year">${Array.from({ length: thisYear - 2014 }, (_, i) => `<option value="${2020 + i}"${2020 + i === thisYear ? ' selected' : ''}>Năm ${2020 + i}</option>`).join('')}</select>
-      <button type="button" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Xem báo cáo</button>
     </div>
     <div class="space-y-2" data-q="out"></div>`;
-  views.sld.el.appendChild(qbox);
+  const sldMainCard = views.sld.el.querySelector(':scope > div.rounded-2xl');
+  // Đánh dấu riêng thẻ nhập liệu để logic phân quyền không nhầm với thẻ báo cáo.
+  if (sldMainCard) {
+    sldMainCard.dataset.sldEntryCard = 'true';
+    sldMainCard.before(qbox);
+  } else views.sld.el.prepend(qbox);
   const Q = name => qbox.querySelector(`[data-q="${name}"]`);
-  Q('num').value = Math.ceil(Number(today.slice(5, 7)) / 3);
-  ['type', 'num', 'year'].forEach(n => Q(n).addEventListener('change', () => {
-    Q('num').classList.toggle('hidden', Q('type').value === 'nam');
+  // Mặc định xem tháng đã kết thúc gần nhất (tháng trước), kể cả khi đổi năm.
+  const currentYear = Number(today.slice(0, 4));
+  const currentMonth = Number(today.slice(5, 7));
+  const previousMonth = currentMonth === 1 ? 12 : currentMonth - 1;
+  const previousYear = currentMonth === 1 ? currentYear - 1 : currentYear;
+  const updateSldPeriodOptions = () => {
+    const type = Q('type').value;
+    const count = type === 'thang' ? 12 : type === 'quy' ? 4 : 0;
+    Q('num').innerHTML = Array.from({ length: count }, (_, i) =>
+      `<option value="${i + 1}">${type === 'thang' ? 'Tháng' : 'Quý'} ${i + 1}</option>`
+    ).join('');
+    Q('num').classList.toggle('hidden', type === 'nam');
+    Q('num').value = String(type === 'thang' ? previousMonth : Math.ceil(previousMonth / 3));
     Q('out').innerHTML = '';
-  }));
-  qbox.querySelector('button').addEventListener('click', () => sldReport());
+  };
+  Q('year').value = String(previousYear);
+  Q('type').addEventListener('change', () => { updateSldPeriodOptions(); sldReport(); });
+  ['num', 'year'].forEach(n => Q(n).addEventListener('change', () => sldReport()));
+  updateSldPeriodOptions();
 
   let sldNo = 0;
-  async function sldReport() {
-    if (!fb) return showToast('Chưa kết nối máy chủ, thử lại sau.', 'error');
+  async function sldReport(silent = false) {
+    if (!fb) {
+      if (!silent) showToast('Chưa kết nối máy chủ, thử lại sau.', 'error');
+      return;
+    }
     const type = Q('type').value, n = Number(Q('num').value), year = Number(Q('year').value);
-    const months = type === 'quy' ? [3 * n - 2, 3 * n - 1, 3 * n] : Array.from({ length: 12 }, (_, i) => i + 1);
+    const months = type === 'thang' ? [n]
+      : type === 'quy' ? [3 * n - 2, 3 * n - 1, 3 * n]
+      : Array.from({ length: 12 }, (_, i) => i + 1);
     const pad = x => String(x).padStart(2, '0');
     const prefix = 'luongtai_main_sld_';
     const no = ++sldNo;
@@ -3350,7 +3537,7 @@ document.addEventListener('DOMContentLoaded', () => {
         fb.where(fb.documentId(), '>=', `${prefix}${year}-${pad(months[0])}`),
         fb.where(fb.documentId(), '<=', `${prefix}${year}-${pad(months[months.length - 1])}`)));
       if (no !== sldNo) return;
-      const title = `SẢN LƯỢNG TIÊU THỤ ĐIỆN TRẠM BƠM ĐẦU MỐI ${type === 'quy' ? `QUÝ ${n} ` : ''}NĂM ${year}`;
+      const title = `SẢN LƯỢNG TIÊU THỤ ĐIỆN TRẠM BƠM ĐẦU MỐI ${type === 'thang' ? `THÁNG ${n} ` : type === 'quy' ? `QUÝ ${n} ` : ''}NĂM ${year}`;
       const found = [];
       const zero = () => ({ C: 0, D: 0, E: 0, F: 0, G: 0, H: 0, J: 0, FJ: 0, L: 0, N: 0 });
       const rows = SLD.map(zero);
@@ -3367,9 +3554,39 @@ document.addEventListener('DOMContentLoaded', () => {
           if (val('J')) t.FJ += F; // chỉ tính bình quân cho tháng có giờ bơm
         });
       });
-      if (!found.length) { Q('out').innerHTML = '<p class="text-sm text-slate-600">Chưa có số liệu đã lưu trong kỳ này.</p>'; return; }
       const total = zero();
       rows.forEach(t => Object.keys(total).forEach(k => total[k] += t[k]));
+      // KPI phản ánh đúng kỳ đang xem (tháng/quý/năm), không phụ thuộc tháng nhập liệu.
+      const setKpi = (key, value) => {
+        const node = views.sld.el.querySelector(`[data-kpi="${key}"]`);
+        if (node) node.textContent = value;
+      };
+      setKpi('total', fmtVN(total.H));
+      setKpi('pct', (total.F ? fmtVN(total.E / total.F * 100) : '0') + '%');
+      setKpi('hours', fmtVN(total.J) + ' giờ');
+      if (!found.length) {
+        const seedRows = SLD.map((name, r) => {
+          const val = c => calc(SLD_SEED[c + r] || '') || 0;
+          const C = val('C'), D = val('D'), E = val('E'), G = val('G'), J = val('J'), N = val('N');
+          const F = C + D + E, H = F + G;
+          return { C, D, E, F, G, H, J, FJ: J ? F : 0, L: 0, N };
+        });
+        const seedTotal = zero();
+        seedRows.forEach(t => Object.keys(seedTotal).forEach(k => seedTotal[k] += t[k]));
+        setKpi('total', fmtVN(seedTotal.H));
+        setKpi('pct', (seedTotal.F ? fmtVN(seedTotal.E / seedTotal.F * 100) : '0') + '%');
+        setKpi('hours', fmtVN(seedTotal.J) + ' giờ');
+        const lineSeed = (stt, name, t, cls = '') => `<tr class="${cls}"><td class="${td}">${stt}</td><th class="${td} whitespace-nowrap" style="text-align:left">${name}</th>` +
+          [t.C, t.D, t.E, t.F, t.G, t.H, t.F ? t.E / t.F * 100 : null, t.J, t.J ? t.FJ / t.J : null, t.L, t.N, t.H - t.N]
+            .map(v => `<td class="${td}">${v === null ? '' : fmtVN(v)}</td>`).join('') + '</tr>';
+        const headsSeed = ['Giá 1', 'Giá 2', 'Giá 3', 'Tổng', 'AS TB, VP', 'Tổng Đ.bơm + AS', 'Thấp điểm (%)', 'Giờ bơm', 'CS bơm bình quân (Kw)', 'CS phản kháng', `Cùng kỳ năm ${year - 1}`, 'So sánh tăng giảm'];
+        Q('out').innerHTML = `<p class="text-center font-bold text-slate-800">${title} (Số liệu mẫu tham khảo)</p>
+          <p class="text-sm text-slate-600">Chưa có số liệu Firestore cho kỳ này — đang hiển thị bảng mẫu tham khảo.</p>
+          <div class="overflow-x-auto"><table class="w-full border-collapse text-sm">
+          <tr class="bg-slate-100"><th class="${td}">TT</th><th class="${td}" style="text-align:left">Tên trạm bơm</th>${headsSeed.map(h => `<th class="${td}">${h}</th>`).join('')}</tr>
+          ${seedRows.map((t, r) => lineSeed(r + 1, SLD[r], t)).join('')}${lineSeed('', 'TỔNG XN', seedTotal, 'bg-amber-50 font-bold')}</table></div>`;
+        return;
+      }
       const line = (stt, name, t, cls = '') => `<tr class="${cls}"><td class="${td}">${stt}</td><th class="${td} whitespace-nowrap" style="text-align:left">${name}</th>` +
         [t.C, t.D, t.E, t.F, t.G, t.H, t.F ? t.E / t.F * 100 : null, t.J, t.J ? t.FJ / t.J : null, t.L, t.N, t.H - t.N]
           .map(v => `<td class="${td}">${v === null ? '' : fmtVN(v)}</td>`).join('') + '</tr>';
@@ -3384,6 +3601,8 @@ document.addEventListener('DOMContentLoaded', () => {
       showToast('Không lập được báo cáo. Kiểm tra mạng và Rules.', 'error');
     }
   }
+
+  // Tự động tải báo cáo ngay khi mở trang (không báo toast lỗi nếu fb chưa sẵn sàng).
 
   // Nhập số từ Excel cho sản lượng điện đầu mối (mỗi sheet một tháng, đúng bố cục file mẫu)
   {
@@ -3496,11 +3715,155 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Nhập nhanh giờ bơm trạm bơm đầu mối từ file Excel (chỉ hiển thị khi quyền admin)
+  {
+    const v = views.gio;
+    const btnId = 'btn-gio-excel-import';
+    const inpId = 'file-gio-excel-import';
+    v.button.insertAdjacentHTML(
+      'afterend',
+      `<button type="button" id="${btnId}" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">Nhập nhanh từ Excel</button><input type="file" id="${inpId}" accept=".xlsx,.xls" class="hidden">`
+    );
+    const impBtn = v.el.querySelector(`#${btnId}`);
+    const impFile = v.el.querySelector(`#${inpId}`);
+
+    const syncAdminVisibility = () => {
+      const isAdmin = typeof cloudState !== 'undefined' && cloudState.role === 'admin';
+      impBtn.classList.toggle('hidden', !isAdmin || v.button.classList.contains('hidden'));
+    };
+    new MutationObserver(syncAdminVisibility)
+      .observe(v.button, { attributes: true, attributeFilter: ['class'] });
+    syncAdminVisibility();
+
+    const normStation = (t) => String(t ?? '')
+      .normalize('NFC')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .replace(/\s*\(/g, '(')
+      .trim();
+
+    const pumpIndexMap = new Map(
+      (typeof PUMPS !== 'undefined' ? PUMPS : []).map((name, idx) => [normStation(name), idx])
+    );
+
+    // Tách "0-17=3, 20-24=3" thành từng khoảng, mỗi khoảng nằm ở một ô
+    const splitIntervals = (raw) => {
+      const re = /(\d{1,2}(?:[.,]\d+)?)\s*-\s*(\d{1,2}(?:[.,]\d+)?)\s*=\s*(\d{1,2}|NCĐ|NCD|TD)/gi;
+      const text = String(raw ?? '').normalize('NFC').trim();
+      const list = [];
+      let end = 0, ok = true;
+      const rest = text.replace(re, (m, x, y, n) => {
+        const from = Number(x.replace(',', '.')), to = Number(y.replace(',', '.'));
+        if (from < end || from >= to || to > 24) ok = false;
+        end = to;
+        list.push(`${x}-${y}=${n.toUpperCase()}`);
+        return '';
+      });
+      return { list, ok: ok && !/[^\s,;]/.test(rest) && list.length <= PUMP_ROWS };
+    };
+
+    impBtn.insertAdjacentHTML('beforebegin', '<select data-scope class="hidden px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold"><option value="day">Ngày đang chọn</option><option value="month">Cả tháng đang chọn</option><option value="year">Cả năm đang chọn</option></select>');
+    const scopeSel = v.el.querySelector('[data-scope]');
+    scopeSel.classList.toggle('hidden', impBtn.classList.contains('hidden'));
+    new MutationObserver(() => scopeSel.classList.toggle('hidden', impBtn.classList.contains('hidden')))
+      .observe(impBtn, { attributes: true, attributeFilter: ['class'] });
+
+    // Gom số liệu theo ngày: { 'YYYY-MM-DD': { r0_0: '0-17=3', ... } }
+    const collectDays = (wb, scope, picked) => {
+      const [py, pm, pd] = picked.split('-').map(Number);
+      const days = {}, done = new Set(), skipped = [], errors = [];
+      for (const sheetName of wb.SheetNames) {
+        const col = pumpIndexMap.get(normStation(sheetName));
+        if (col === undefined) { skipped.push(sheetName); continue; }
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: null });
+        let m = 0, y = 0;
+        for (const row of rows) {
+          const textA = String(row?.[0] ?? '').normalize('NFC').trim();
+          const head = textA.match(/tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i);
+          if (head) { m = Number(head[1]); y = Number(head[2]); continue; }
+          const d = Number(textA);
+          if (y !== py || !Number.isInteger(d) || d < 1 || d > new Date(y, m, 0).getDate()) continue;
+          if ((scope !== 'year' && m !== pm) || (scope === 'day' && d !== pd)) continue;
+          const raw = row[26]; // Cột AA: Chi tiết giờ máy
+          if (!String(raw ?? '').trim()) continue;
+          const { list, ok } = splitIntervals(raw);
+          if (!ok) { errors.push(`${sheetName} ngày ${d}/${m}: "${raw}"`); continue; }
+          const date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          days[date] ??= {};
+          for (let r = 0; r < PUMP_ROWS; r++) days[date][`r${r}_${col}`] = list[r] || '';
+          done.add(PUMPS[col]);
+        }
+      }
+      return { days, done, skipped, errors };
+    };
+
+    impBtn.addEventListener('click', () => {
+      if (typeof cloudState === 'undefined' || cloudState.role !== 'admin') return;
+      impFile.value = '';
+      impFile.click();
+    });
+
+    impFile.addEventListener('change', async () => {
+      const file = impFile.files?.[0];
+      if (!file) return;
+      try {
+        const scope = scopeSel.value;
+        const picked = v.date.value;
+        if (!picked) return alert('Hãy chọn ngày trước.');
+        const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        const { days, done, skipped, errors } = collectDays(wb, scope, picked);
+        const dates = Object.keys(days).sort();
+        const notes = [
+          skipped.length ? `Sheet không dùng: ${skipped.join(', ')}` : '',
+          errors.length ? `Sai quy tắc, chưa nhập:\n- ${errors.slice(0, 15).join('\n- ')}` : ''
+        ].filter(Boolean).join('\n\n');
+        if (!dates.length) return alert(`Không có số liệu phù hợp trong file.\n\n${notes}`);
+
+        if (scope === 'day') {
+          for (const [key, value] of Object.entries(days[picked])) {
+            const inp = v.el.querySelector(`input[data-key="${key}"]`);
+            if (inp.value === value) continue;
+            inp.value = value;
+            v.data[key] = value;
+            v.dirty.add(key);
+          }
+          totals('gio');
+          updatePumpRowVisibility();
+          return alert(`Đã điền ${done.size} trạm. Kiểm tra rồi bấm Lưu.\n\n${notes}`);
+        }
+
+        if (!fb?.auth.currentUser) return alert('Vui lòng đăng nhập để lưu.');
+        const label = scope === 'month' ? `tháng ${picked.slice(5, 7)}/${picked.slice(0, 4)}` : `năm ${picked.slice(0, 4)}`;
+        if (!confirm(`Lưu ${dates.length} ngày của ${label} (${done.size} trạm) lên máy chủ?\nSố cũ của các trạm có trong file sẽ bị ghi đè.\n\n${notes}`)) return;
+        const batch = fb.writeBatch(fb.db);
+        for (const date of dates) {
+          batch.set(fb.doc(fb.db, 'artifacts', 'luongtai_electric', 'public', 'data', 'reports', `luongtai_main_gio_${date}`), { values: days[date] }, { merge: true });
+        }
+        impBtn.disabled = true;
+        await batch.commit();
+        if (dates.includes(v.date.value)) { v.dirty.clear(); fill('gio'); }
+        pumpReport();
+        alert(`Đã lưu ${dates.length} ngày của ${label}.`);
+      } catch (err) {
+        console.error(err);
+        alert('Không nhập được. Kiểm tra file, mạng và quyền tài khoản.');
+      } finally {
+        impBtn.disabled = false;
+      }
+    });
+  }
+
   const open = id => {
     currentTab = id;
     main.classList.toggle('hidden', id !== 'dien');
     Object.entries(views).forEach(([k, v]) => v.el.classList.toggle('hidden', k !== id));
     [...nav.children].forEach(b => b.className = 'px-4 py-2 rounded-xl text-sm font-bold cursor-pointer ' + (b.dataset.tab === id ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'));
+    if (id === 'gio') {
+      updatePumpRowVisibility();
+      pumpReport();
+    }
+    if (id === 'mua') report();
+    if (id === 'sld') sldReport(true);
   };
   tabs.forEach(([id, name]) => {
     const b = document.createElement('button');
@@ -3661,15 +4024,306 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!fb) return;
     clearInterval(wait);
     Object.keys(views).forEach(subscribe);
+    report();
+    pumpReport();
+    sldReport(true);
+
     fb.onAuthStateChanged(fb.auth, user => {
       const ok = Boolean(user?.email?.endsWith('@luongtai.xn'));
       Object.entries(views).forEach(([id, v]) => {
+        if (id === 'gio' || id === 'mua') {
+          const entryCard = v.el.querySelector(':scope > div.rounded-2xl:not(.mt-4)');
+          if (entryCard) entryCard.classList.toggle('hidden', !ok);
+        }
+        if (id === 'sld') {
+          // Chưa đăng nhập: giữ thẻ báo cáo theo kỳ, ẩn riêng thẻ nhập số liệu.
+          const sldEntryCard = v.el.querySelector('[data-sld-entry-card]');
+          // KPI luôn hiển thị cho cả khách xem và người đã đăng nhập.
+          // Chỉ ẩn/hiện thẻ nhập liệu theo trạng thái đăng nhập.
+          if (sldEntryCard) sldEntryCard.classList.toggle('hidden', !ok);
+        }
         v.button.classList.toggle('hidden', !ok);
         v.inputs.forEach(i => i.disabled = !ok);
         if (!ok) { v.dirty.clear(); fill(id); } else totals(id);
       });
+      if (ok) updatePumpRowVisibility();
     });
   }, 300);
+});
+</script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof Chart === 'undefined') return;
+
+  const charts = {};
+  const mountChartCardTop = (container, beforeEl, id, title, subtitle) => {
+    if (!container || document.getElementById(id)) return null;
+    const wrap = document.createElement('section');
+    wrap.className = 'bg-white rounded-2xl shadow-sm border border-slate-200 p-4 mb-4';
+    wrap.innerHTML = `
+      <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+        <h3 class="text-sm sm:text-base font-bold text-brand-900">${title}</h3>
+        <span class="text-xs text-slate-500">${subtitle}</span>
+      </div>
+      <div class="relative h-64 sm:h-72"><canvas id="${id}"></canvas></div>
+    `;
+    if (beforeEl && beforeEl.parentNode === container) {
+      container.insertBefore(wrap, beforeEl);
+    } else {
+      container.prepend(wrap);
+    }
+    return document.getElementById(id);
+  };
+
+  const upsertChart = (key, canvas, config) => {
+    if (!canvas) return;
+    if (charts[key]) {
+      charts[key].data = config.data;
+      charts[key].options = config.options;
+      charts[key].update();
+      return;
+    }
+    charts[key] = new Chart(canvas, config);
+  };
+
+  // =========================================================================
+  // 1) TAB ĐIỆN CỤC BỘ (dien): Đặt ở trên, ngay dưới các thẻ KPI
+  // =========================================================================
+  const dienMain = document.querySelector('main');
+  const dienInputSection = document.getElementById('input-section');
+  const dienCanvas = mountChartCardTop(
+    dienMain,
+    dienInputSection,
+    'chart-dien-groups',
+    'Biểu đồ cơ cấu điện năng 3 giá (kWh)',
+    'Tự động cập nhật theo cụm, bộ lọc và kỳ báo cáo'
+  );
+
+  // Ô chọn cách gom biểu đồ: theo xã hoặc theo cụm
+  dienCanvas?.closest('section').querySelector('h3').insertAdjacentHTML('afterend',
+    '<select id="chart-dien-mode" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white"><option value="xa">Theo xã / khu vực</option><option value="cum">Theo cụm quản lý</option></select>');
+  document.getElementById('chart-dien-mode')?.addEventListener('change', () => renderDienChart());
+
+  const renderDienChart = () => {
+    if (!dienCanvas || !Array.isArray(window.stations)) return;
+    const allowed = (typeof CLUSTER_GROUPS !== 'undefined' && typeof activeCluster !== 'undefined' && CLUSTER_GROUPS[activeCluster] && CLUSTER_GROUPS[activeCluster].groups) || (typeof GROUP_ORDER !== 'undefined' ? GROUP_ORDER : []);
+    const commune = document.getElementById('filter-commune')?.value || 'ALL';
+    const search = (document.getElementById('filter-search')?.value || '').trim().toLowerCase();
+    const baseGroups = (commune === 'ALL' ? (typeof GROUP_ORDER !== 'undefined' ? GROUP_ORDER : []) : [commune]);
+    const groups = baseGroups.filter(g => typeof activeCluster === 'undefined' || activeCluster === 'ALL' || allowed.includes(g));
+
+    const byCluster = document.getElementById('chart-dien-mode')?.value === 'cum';
+    const buckets = byCluster
+      ? Object.entries(CLUSTER_GROUPS).filter(([key]) => key !== 'ALL')
+          .map(([, c]) => ({ label: c.label, groups: groups.filter(g => (c.groups || []).includes(g)) }))
+      : groups.map(g => ({ label: g.replace(/^[IVX]+\.\s*/, ''), groups: [g] }));
+
+    const labels = [], btArr = [], cdArr = [], tdArr = [];
+    buckets.forEach(bucket => {
+      const rows = window.stations.filter(s =>
+        bucket.groups.includes(s.group) &&
+        (!search || (s.name || '').toLowerCase().includes(search) || (s.makh || '').toLowerCase().includes(search))
+      );
+      if (!rows.length) return;
+      labels.push(bucket.label);
+      btArr.push(rows.reduce((t, s) => t + (parseFloat(s.bt) || 0), 0));
+      cdArr.push(rows.reduce((t, s) => t + (parseFloat(s.cd) || 0), 0));
+      tdArr.push(rows.reduce((t, s) => t + (parseFloat(s.td) || 0), 0));
+    });
+
+    upsertChart('dien', dienCanvas, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'BT (kWh)', data: btArr, backgroundColor: '#2563eb' },
+          { label: 'CD (kWh)', data: cdArr, backgroundColor: '#e11d48' },
+          { label: 'TD (kWh)', data: tdArr, backgroundColor: '#059669' }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  };
+
+  // =========================================================================
+  // 2) TAB ĐIỆN ĐẦU MỐI (sld): Chỉ giữ 1 biểu đồ Sản lượng điện ở trên cùng
+  // =========================================================================
+  const sldView = document.querySelector('section[data-view="sld"]');
+  const sldFirstChild = sldView?.firstElementChild;
+  const sldKwhCanvas = mountChartCardTop(
+    sldView,
+    sldFirstChild,
+    'chart-sld-kwh',
+    'Biểu đồ sản lượng điện đầu mối (Tổng Đ.bơm + AS)',
+    'Cập nhật theo tháng đang chọn'
+  );
+
+  // =========================================================================
+  // 2b) TAB GIỜ BƠM ĐẦU MỐI (gio): Chuyển biểu đồ Giờ bơm sang tab này
+  // =========================================================================
+  const gioView = document.querySelector('[data-view="gio"]');
+  const gioFirstChild = gioView?.firstElementChild;
+  const sldHoursCanvas = mountChartCardTop(
+    gioView,
+    gioFirstChild,
+    'chart-sld-hours',
+    'Biểu đồ giờ bơm và giờ máy trạm bơm đầu mối (giờ)',
+    'Cập nhật theo tháng đang chọn'
+  );
+
+  const parseNumVN = txt => {
+    const clean = String(txt || '').replace(/\s/g, '').replace(/\./g, '').replace(',', '.');
+    const n = Number(clean);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  const renderSldCharts = () => {
+    const calcLocal = txt => String(txt || '').replace(/\s/g, '').split('+').reduce((s, p) => {
+      const n = Number(String(p).replace(/\./g, '').replace(',', '.'));
+      return Number.isFinite(n) ? s + n : s;
+    }, 0);
+
+    // 1) Biểu đồ sản lượng điện đầu mối (tab sld): Ưu tiên bảng báo cáo [data-q="out"], nếu chưa có thì lấy từ ô nhập liệu
+    if (sldView && sldKwhCanvas) {
+      const namesDefault = ['Minh Tân', 'Kênh Vàng I', 'Ngọc Quan', 'Ấp Dừa', 'Ngọc Trì', 'Văn Thai', 'Kênh Vàng II', 'Kênh Vàng III', 'Nhất Trai', 'Văn Dương'];
+      let labels = [];
+      let totalKwh = [];
+
+      const reportTbl = sldView.querySelector('[data-q="out"] table');
+      if (reportTbl && reportTbl.rows.length > 2) {
+        const rows = [...reportTbl.rows].slice(1, -1); // bỏ dòng tiêu đề và dòng TỔNG XN
+        rows.forEach(tr => {
+          const name = tr.cells[1]?.textContent.trim();
+          const valTxt = tr.cells[7]?.textContent.trim(); // cột Tổng Đ.bơm + AS (index 7)
+          if (name) {
+            labels.push(name);
+            totalKwh.push(parseNumVN(valTxt));
+          }
+        });
+      }
+
+      if (!labels.length) {
+        labels = namesDefault;
+        totalKwh = namesDefault.map((_, r) => {
+          const c = calcLocal(sldView.querySelector(`[data-key="C${r}"]`)?.value);
+          const d = calcLocal(sldView.querySelector(`[data-key="D${r}"]`)?.value);
+          const e = calcLocal(sldView.querySelector(`[data-key="E${r}"]`)?.value);
+          const g = calcLocal(sldView.querySelector(`[data-key="G${r}"]`)?.value);
+          return c + d + e + g;
+        });
+      }
+
+      upsertChart('sld_kwh', sldKwhCanvas, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{ label: 'Tổng Đ.bơm + AS (kWh)', data: totalKwh, backgroundColor: '#1d4ed8' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+      });
+    }
+
+    // 2) Biểu đồ giờ bơm trạm đầu mối (tab gio): Đọc trực tiếp từ bảng đầu tiên ("Tổng giờ bơm") trong [data-p="out"]
+    if (gioView && sldHoursCanvas) {
+      const pumpOut = gioView.querySelector('[data-p="out"]');
+      const pumpTbl = pumpOut?.querySelector('table');
+      let labels = [];
+      let hours = [];
+      let machine = [];
+
+      if (pumpTbl && pumpTbl.rows.length >= 2) {
+        const headerCells = [...pumpTbl.rows[0].cells].slice(1, -1);
+        const totalRow = pumpTbl.rows[pumpTbl.rows.length - 1];
+        const totalCells = [...totalRow.cells].slice(1, -1);
+        labels = headerCells.map(th => th.textContent.trim());
+        hours = totalCells.map(td => parseNumVN(td.textContent));
+        // Bảng thứ hai là "Tổng giờ máy"
+        const machineTbl = pumpOut.querySelectorAll('table')[1];
+        if (machineTbl) machine = [...machineTbl.rows[machineTbl.rows.length - 1].cells].slice(1, -1).map(td => parseNumVN(td.textContent));
+      }
+
+      if (labels.length) {
+        upsertChart('sld_hours', sldHoursCanvas, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Tổng giờ bơm', data: hours, backgroundColor: '#d97706' },
+              { label: 'Tổng giờ máy', data: machine, backgroundColor: '#93c5fd' }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+      }
+    }
+  };
+
+  // =========================================================================
+  // 3) TAB LƯỢNG MƯA (mua): Đặt ở trên cùng
+  // =========================================================================
+  const muaView = document.querySelector('section[data-view="mua"]');
+  const muaReportBox = muaView?.querySelector(':scope > div.mt-4');
+  const muaCanvas = mountChartCardTop(
+    muaView,
+    muaView?.firstElementChild,
+    'chart-mua-points',
+    'Biểu đồ tổng lượng mưa theo điểm đo (mm)',
+    'Lấy trực tiếp từ dòng Tổng của bảng tổng hợp lượng mưa'
+  );
+
+  const renderMuaChart = () => {
+    const tbl = muaReportBox?.querySelector('table[data-r="table"]');
+    const totalRow = tbl?.querySelector('tr:last-child');
+    if (!muaCanvas || !totalRow) return;
+    const headers = [...tbl.querySelectorAll('tr:first-child th')].slice(1, -1).map(th => th.textContent.trim());
+    const values = [...totalRow.querySelectorAll('td')].slice(0, -1).map(td => Number(String(td.textContent).replace(/\./g, '').replace(',', '.')) || 0);
+    if (!headers.length) return;
+
+    upsertChart('mua', muaCanvas, {
+      type: 'bar',
+      data: {
+        labels: headers,
+        datasets: [{ label: 'Tổng lượng mưa (mm)', data: values, backgroundColor: '#0284c7' }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+    });
+  };
+
+  const syncAllCharts = () => {
+    renderDienChart();
+    renderSldCharts();
+    renderMuaChart();
+  };
+  window.syncAllCharts = syncAllCharts;
+
+  ['filter-search', 'filter-commune', 'header-cluster-select', 'cfg-month', 'cfg-year'].forEach(id => {
+    document.getElementById(id)?.addEventListener('change', syncAllCharts);
+    document.getElementById(id)?.addEventListener('input', syncAllCharts);
+  });
+
+  sldView?.addEventListener('input', renderSldCharts);
+  const sldReportOut = sldView?.querySelector('[data-q="out"]');
+  if (sldReportOut) {
+    new MutationObserver(renderSldCharts).observe(sldReportOut, { childList: true, subtree: true });
+  }
+  const gioReportOut = gioView?.querySelector('[data-p="out"]');
+  if (gioReportOut) {
+    new MutationObserver(renderSldCharts).observe(gioReportOut, { childList: true, subtree: true });
+  }
+  if (muaReportBox) {
+    new MutationObserver(renderMuaChart).observe(muaReportBox, { childList: true, subtree: true });
+  }
+
+  document.querySelectorAll('body > nav button').forEach(btn => {
+    btn.addEventListener('click', () => setTimeout(syncAllCharts, 50));
+  });
+
+  setTimeout(syncAllCharts, 700);
 });
 </script>
 </body>
