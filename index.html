@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Báo Cáo Điện TB Cục Bộ - XN KTCTTL Lương Tài</title>
+  <title>XN KTCTTL Lương Tài</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Font Inter -->
@@ -1553,11 +1553,17 @@
       lucide.createIcons();
     };
 
+    // Chỉ cảnh báo khi người dùng đã thực sự nhập/sửa số liệu (bỏ qua ô đăng nhập)
+    let userEdited = false;
+    ['input', 'change'].forEach(type => document.addEventListener(type, e => {
+      if (!['cloud-email-input', 'cloud-pin-input'].includes(e.target.id)) userEdited = true;
+    }, true));
+
     const pushCloudSnapshot = (actionLabel = 'Cập nhật dữ liệu') => {
       if (!fb || !fb.auth.currentUser || cloudState.role === 'none') return;
       if (cloudPeriodKey !== getPeriodKey()) return;
       if (!cloudReady) {
-        showToast('Chưa kết nối máy chủ, thay đổi CHƯA được đồng bộ.', 'error');
+        if (userEdited) showToast('Chưa kết nối máy chủ, thay đổi CHƯA được đồng bộ.', 'error');
         return;
       }
       if (!cloudDocExists && cloudState.role !== 'admin') {
