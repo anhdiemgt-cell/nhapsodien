@@ -1697,22 +1697,44 @@
       });
     };
 
+    let firebaseInitPromise = null;
     async function connectRealtimeCloud() {
-      try {
-        const base = 'https://www.gstatic.com/firebasejs/11.6.1/';
-        const [appM, fsM, authM] = await Promise.all([
-          import(base + 'firebase-app.js'),
-          import(base + 'firebase-firestore.js'),
-          import(base + 'firebase-auth.js')
-        ]);
-        const app = appM.initializeApp(FIREBASE_CONFIG);
-        fb = { ...fsM, ...authM, db: fsM.getFirestore(app), auth: authM.getAuth(app) };
-        subscribePeriod();
-        fb.onAuthStateChanged(fb.auth, applyUser);
-      } catch (err) {
-        console.error('Lỗi khởi tạo đám mây:', err);
-        showToast('Không kết nối được máy chủ. Đang hiện số liệu lưu trên máy.', 'error');
-      }
+      if (fb) return fb;
+      if (firebaseInitPromise) return firebaseInitPromise;
+
+      const bases = [
+        'https://www.gstatic.com/firebasejs/11.6.1/',
+        'https://esm.sh/firebase@11.6.1/'
+      ];
+      const files = ['firebase-app.js', 'firebase-firestore.js', 'firebase-auth.js'];
+
+      firebaseInitPromise = (async () => {
+        let lastErr = null;
+        for (const base of bases) {
+          try {
+            const [appM, fsM, authM] = await Promise.all(
+              files.map(file => import(/* @vite-ignore */ base + file))
+            );
+            const app = (appM.getApps && appM.getApps().length) ? appM.getApp() : appM.initializeApp(FIREBASE_CONFIG);
+            fb = { ...fsM, ...authM, db: fsM.getFirestore(app), auth: authM.getAuth(app) };
+            cloudState.connected = true;
+            updateRoleUI();
+            subscribePeriod();
+            fb.onAuthStateChanged(fb.auth, applyUser);
+            return fb;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        firebaseInitPromise = null;
+        cloudState.connected = false;
+        updateRoleUI();
+        console.error('Lỗi khởi tạo đám mây:', lastErr);
+        showToast('Không tải được thư viện Firebase (kiểm tra mạng/CSP/sandbox). Đang chạy cục bộ.', 'error');
+        return null;
+      })();
+
+      return firebaseInitPromise;
     }
 
     // =========================================================================
@@ -2681,7 +2703,8 @@
         const password = passEl.value;
         loginError();
         if (!email || !password) return loginError('Vui lòng nhập đủ email và mật khẩu.');
-        if (!fb) return loginError('Chưa kết nối máy chủ, thử lại sau vài giây.');
+        if (!fb) await connectRealtimeCloud();
+        if (!fb) return loginError('Không tải được thư viện Firebase. Kiểm tra kết nối mạng hoặc trình duyệt.');
         loginBtn.disabled = true;
         try {
           const cred = await fb.signInWithEmailAndPassword(fb.auth, email, password);
