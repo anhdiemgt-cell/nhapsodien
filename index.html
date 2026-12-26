@@ -14,6 +14,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script>window.lucide = window.lucide || { createIcons() {} };</script>
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script>
@@ -1697,44 +1698,24 @@
       });
     };
 
-    let firebaseInitPromise = null;
+    let cloudError = '';
     async function connectRealtimeCloud() {
-      if (fb) return fb;
-      if (firebaseInitPromise) return firebaseInitPromise;
-
-      const bases = [
-        'https://www.gstatic.com/firebasejs/11.6.1/',
-        'https://esm.sh/firebase@11.6.1/'
-      ];
-      const files = ['firebase-app.js', 'firebase-firestore.js', 'firebase-auth.js'];
-
-      firebaseInitPromise = (async () => {
-        let lastErr = null;
-        for (const base of bases) {
-          try {
-            const [appM, fsM, authM] = await Promise.all(
-              files.map(file => import(/* @vite-ignore */ base + file))
-            );
-            const app = (appM.getApps && appM.getApps().length) ? appM.getApp() : appM.initializeApp(FIREBASE_CONFIG);
-            fb = { ...fsM, ...authM, db: fsM.getFirestore(app), auth: authM.getAuth(app) };
-            cloudState.connected = true;
-            updateRoleUI();
-            subscribePeriod();
-            fb.onAuthStateChanged(fb.auth, applyUser);
-            return fb;
-          } catch (err) {
-            lastErr = err;
-          }
-        }
-        firebaseInitPromise = null;
-        cloudState.connected = false;
-        updateRoleUI();
-        console.error('Lỗi khởi tạo đám mây:', lastErr);
-        showToast('Không tải được thư viện Firebase (kiểm tra mạng/CSP/sandbox). Đang chạy cục bộ.', 'error');
-        return null;
-      })();
-
-      return firebaseInitPromise;
+      try {
+        const base = new URL('./', document.baseURI).href;
+        const [appM, fsM, authM] = await Promise.all([
+          import(base + 'firebase-app.js'),
+          import(base + 'firebase-firestore.js'),
+          import(base + 'firebase-auth.js')
+        ]);
+        const app = appM.initializeApp(FIREBASE_CONFIG);
+        fb = { ...fsM, ...authM, db: fsM.getFirestore(app), auth: authM.getAuth(app) };
+        subscribePeriod();
+        fb.onAuthStateChanged(fb.auth, applyUser);
+      } catch (err) {
+        console.error('Lỗi khởi tạo đám mây:', err);
+        cloudError = String((err && (err.code || err.message)) || err);
+        showToast('Không kết nối được máy chủ. Đang hiện số liệu lưu trên máy.', 'error');
+      }
     }
 
     // =========================================================================
@@ -2703,10 +2684,13 @@
         const password = passEl.value;
         loginError();
         if (!email || !password) return loginError('Vui lòng nhập đủ email và mật khẩu.');
-        if (!fb) await connectRealtimeCloud();
-        if (!fb) return loginError('Không tải được thư viện Firebase. Kiểm tra kết nối mạng hoặc trình duyệt.');
         loginBtn.disabled = true;
         try {
+          // Mạng điện thoại chậm: chờ tối đa 20 giây cho máy chủ sẵn sàng
+          if (!fb) loginError('Đang kết nối máy chủ, vui lòng chờ…');
+          for (let i = 0; i < 40 && !fb && !cloudError; i++) await new Promise(r => setTimeout(r, 500));
+          if (!fb) return loginError(`Chưa kết nối được máy chủ (${cloudError || 'quá thời gian chờ'}). Hãy mở bằng Chrome hoặc Safari, đổi Wi-Fi/4G rồi tải lại trang.`);
+          loginError();
           const cred = await fb.signInWithEmailAndPassword(fb.auth, email, password);
           passEl.value = '';
           applyUser(cred.user);
@@ -3812,7 +3796,7 @@ document.addEventListener('DOMContentLoaded', () => {
           const { list, ok } = splitIntervals(raw);
           if (!ok) { errors.push(`${sheetName} ngày ${d}/${m}: "${raw}"`); continue; }
           const date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-          days[date] ??= {};
+          days[date] = days[date] || {};
           for (let r = 0; r < PUMP_ROWS; r++) days[date][`r${r}_${col}`] = list[r] || '';
           done.add(PUMPS[col]);
         }

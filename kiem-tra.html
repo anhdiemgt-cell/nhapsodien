@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kiểm tra kết nối</title></head>
+<body style="font:16px/1.6 sans-serif;padding:16px;background:#fff;color:#111"><h3>Kiểm tra kết nối máy chủ</h3><div id="o"></div>
+<script type="module">
+const log = (ok, t) => { document.getElementById('o').insertAdjacentHTML('beforeend', `<p>${ok ? '✅' : '❌'} </p>`); document.getElementById('o').lastChild.append(t); };
+const wait = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('quá 20 giây không phản hồi')), 20000))]);
+let step = '1. Tải thư viện Firebase';
+try {
+  const base = new URL('./', document.baseURI).href;
+  const [a, f] = await wait(Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js'), import(base + 'firebase-auth.js')]).then(m => [m[0], m[1]]));
+  log(true, step);
+  step = '2. Khởi tạo ứng dụng';
+  const db = f.getFirestore(a.initializeApp({ apiKey: "AIzaSyAHZQqsONvVN9aJjY5ABJ2rWUCztjo6nsE", authDomain: "dulieusodien.firebaseapp.com", projectId: "dulieusodien", storageBucket: "dulieusodien.firebasestorage.app", messagingSenderId: "521631609353", appId: "1:521631609353:web:d14be15582f70cb483fed8" }));
+  log(true, step);
+  step = '3. Đọc dữ liệu từ máy chủ';
+  const d = new Date(), key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  await wait(f.getDocFromServer(f.doc(db, 'artifacts', 'luongtai_electric', 'public', 'data', 'reports', 'luongtai_main_' + key)));
+  log(true, step);
+  log(true, 'Kết nối bình thường.');
+} catch (e) {
+  log(false, step + ' — LỖI: ' + (e.code || '') + ' ' + e.message);
+}
+log(true, navigator.userAgent);
+</script></body></html>
