@@ -3866,6 +3866,108 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Nhập nhanh lượng mưa từ Excel (chỉ admin): chỉ lấy ô Đêm, Ngày; bỏ qua mọi cột và dòng cộng
+  {
+    const v = views.mua;
+    v.button.insertAdjacentHTML('afterend',
+      `<select id="mua-excel-scope" class="hidden px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold"><option value="day">Ngày đang chọn</option><option value="month" selected>Cả tháng đang chọn</option><option value="year">Cả năm đang chọn</option></select><button type="button" id="btn-mua-excel-import" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">Nhập mưa từ Excel</button><input type="file" id="file-mua-excel-import" accept=".xlsx,.xls" class="hidden">`);
+    const btn = v.el.querySelector('#btn-mua-excel-import');
+    const fileInput = v.el.querySelector('#file-mua-excel-import');
+    const scopeSel = v.el.querySelector('#mua-excel-scope');
+    const syncVisibility = () => {
+      const hide = !(typeof cloudState !== 'undefined' && cloudState.role === 'admin') || v.button.classList.contains('hidden');
+      btn.classList.toggle('hidden', hide);
+      scopeSel.classList.toggle('hidden', hide);
+    };
+    new MutationObserver(syncVisibility).observe(v.button, { attributes: true, attributeFilter: ['class'] });
+    syncVisibility();
+
+    const norm = t => String(t ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+
+    const collectRain = (wb, scope, picked) => {
+      const [py, pm, pd] = picked.split('-').map(Number);
+      const days = {}, errors = [];
+      for (const name of wb.SheetNames) {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: null });
+        let m = 0, y = 0, cols = [];
+        for (const row of rows) {
+          const first = String(row?.[0] ?? '').normalize('NFC').trim();
+          const head = first.match(/tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i);
+          if (head) { m = Number(head[1]); y = Number(head[2]); cols = []; continue; }
+          if (norm(first) === 'ngày') { // dòng tên điểm đo: ghép theo tên
+            cols = POINTS.map(point => row.findIndex(cell => norm(cell) === norm(point)));
+            continue;
+          }
+          const d = Number(first);
+          if (!cols.length || y !== py || !Number.isInteger(d) || d < 1 || d > new Date(y, m, 0).getDate()) continue;
+          if ((scope !== 'year' && m !== pm) || (scope === 'day' && d !== pd)) continue;
+          const date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          cols.forEach((col, i) => {
+            if (col < 0) return;
+            ['dem', 'ngay'].forEach((session, k) => {
+              const text = String(row[col + k] ?? '').trim();
+              if (!text) return;
+              const n = Number(text.replace(',', '.'));
+              if (!Number.isFinite(n) || n < 0) { errors.push(`${name} ${d}/${m} ${POINTS[i]}: "${text}"`); return; }
+              days[date] = days[date] || {};
+              const [main, second, third] = RAIN_ROWS(session);
+              days[date][`${main}_${i}`] = n;
+              days[date][`${second}_${i}`] = ''; // tránh cộng trùng với lần đo cũ
+              days[date][`${third}_${i}`] = '';
+            });
+          });
+        }
+      }
+      return { days, errors };
+    };
+
+    btn.addEventListener('click', () => { fileInput.value = ''; fileInput.click(); });
+
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      if (!file) return;
+      try {
+        const scope = scopeSel.value;
+        const picked = v.date.value;
+        if (!picked) return alert('Hãy chọn ngày trước.');
+        const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+        const { days, errors } = collectRain(wb, scope, picked);
+        const dates = Object.keys(days).sort();
+        const notes = errors.length ? `Ô không hợp lệ, đã bỏ qua:\n- ${errors.slice(0, 15).join('\n- ')}` : '';
+        if (!dates.length) return alert(`Không có số liệu đêm, ngày phù hợp trong file.\n\n${notes}`);
+
+        if (scope === 'day') {
+          for (const [key, value] of Object.entries(days[picked])) {
+            const inp = v.el.querySelector(`input[data-key="${key}"]`);
+            inp.value = value;
+            v.data[key] = value;
+            v.dirty.add(key);
+          }
+          totals('mua');
+          return alert(`Đã điền số liệu. Kiểm tra rồi bấm Lưu.\n\n${notes}`);
+        }
+
+        if (!fb?.auth.currentUser) return alert('Vui lòng đăng nhập để lưu.');
+        const label = scope === 'month' ? `tháng ${picked.slice(5, 7)}/${picked.slice(0, 4)}` : `năm ${picked.slice(0, 4)}`;
+        if (!confirm(`Lưu ${dates.length} ngày có số liệu của ${label} lên máy chủ?\nSố cũ ở các ô có trong file sẽ bị ghi đè.\n\n${notes}`)) return;
+        btn.disabled = true;
+        const batch = fb.writeBatch(fb.db);
+        for (const date of dates) {
+          batch.set(fb.doc(fb.db, 'artifacts', 'luongtai_electric', 'public', 'data', 'reports', `luongtai_main_mua_${date}`), { values: days[date] }, { merge: true });
+        }
+        await batch.commit();
+        if (dates.includes(v.date.value)) { v.dirty.clear(); fill('mua'); }
+        report();
+        alert(`Đã lưu ${dates.length} ngày của ${label}.`);
+      } catch (err) {
+        console.error(err);
+        alert('Không nhập được. Kiểm tra file, mạng và quyền tài khoản.');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
   const open = id => {
     currentTab = id;
     main.classList.toggle('hidden', id !== 'dien');
@@ -4289,7 +4391,75 @@ document.addEventListener('DOMContentLoaded', () => {
     'Lấy trực tiếp từ dòng Tổng của bảng tổng hợp lượng mưa'
   );
 
+  // Ô chọn so sánh lượng mưa 3 năm liền nhau
+  const RAIN_POINTS = ['Kênh Vàng', 'Văn Dương', 'Thứa', 'Văn Thai', 'Ngọc Quan'];
+  const thisYear = new Date().getFullYear();
+  const cmpCls = 'px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white';
+  muaCanvas?.closest('section').querySelector('h3').insertAdjacentHTML('afterend', `<div class="flex flex-wrap gap-2">
+    <select id="mua-chart-mode" class="${cmpCls}"><option value="points">Theo điểm đo</option><option value="years">So sánh 3 năm</option></select>
+    <select id="mua-chart-point" class="${cmpCls} hidden">${RAIN_POINTS.map((n, i) => `<option value="${i}">${n}</option>`).join('')}<option value="all">Bình quân 5 điểm</option></select>
+    <select id="mua-chart-year" class="${cmpCls} hidden">${Array.from({ length: thisYear - 2019 }, (_, k) => thisYear - k).map(y => `<option value="${y}">${y - 2} – ${y}</option>`).join('')}</select>
+  </div>`);
+  const cmpEl = name => document.getElementById(`mua-chart-${name}`);
+  let cmpNo = 0;
+
+  const renderMuaCompare = async () => {
+    const no = ++cmpNo;
+    if (!fb) return showToast('Chưa kết nối máy chủ, thử lại sau.', 'error');
+    const end = Number(cmpEl('year').value), point = cmpEl('point').value;
+    const years = [end - 2, end - 1, end];
+    const prefix = 'luongtai_main_mua_';
+    try {
+      const snap = await fb.getDocs(fb.query(
+        fb.collection(fb.db, 'artifacts', 'luongtai_electric', 'public', 'data', 'reports'),
+        fb.where(fb.documentId(), '>=', `${prefix}${years[0]}-01-01`),
+        fb.where(fb.documentId(), '<=', `${prefix}${end}-12-31`)));
+      if (no !== cmpNo || cmpEl('mode').value !== 'years') return;
+      const sums = years.map(() => Array(12).fill(0));
+      const has = years.map(() => false);
+      snap.docs.forEach(d => {
+        const [y, m] = d.id.slice(prefix.length).split('-').map(Number);
+        const k = years.indexOf(y);
+        if (k < 0) return;
+        const values = d.data().values || {};
+        (point === 'all' ? [0, 1, 2, 3, 4] : [Number(point)]).forEach(i => {
+          ['dem', 'dem2', 'dem3', 'ngay', 'ngay2', 'ngay3'].forEach(r => {
+            const raw = values[`${r}_${i}`];
+            if (raw === undefined || raw === '') return;
+            has[k] = true;
+            sums[k][m - 1] += (Number(raw) || 0) / (point === 'all' ? 5 : 1);
+          });
+        });
+      });
+      const round1 = x => Math.round(x * 10) / 10;
+      const colors = ['#94a3b8', '#f59e0b', '#0284c7'];
+      upsertChart('mua', muaCanvas, {
+        type: 'bar',
+        data: {
+          labels: Array.from({ length: 12 }, (_, i) => `T${i + 1}`),
+          datasets: years.map((y, k) => ({
+            label: has[k] ? `${y}: ${round1(sums[k].reduce((a, b) => a + b, 0))} mm` : `${y}: chưa có số liệu`,
+            data: sums[k].map(round1),
+            backgroundColor: colors[k]
+          }))
+        },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+      });
+    } catch (e) {
+      console.error(e);
+      showToast('Không đọc được số liệu 3 năm. Kiểm tra mạng.', 'error');
+    }
+  };
+
+  ['mode', 'point', 'year'].forEach(name => cmpEl(name)?.addEventListener('change', () => {
+    const compare = cmpEl('mode').value === 'years';
+    cmpEl('point').classList.toggle('hidden', !compare);
+    cmpEl('year').classList.toggle('hidden', !compare);
+    renderMuaChart();
+  }));
+
   const renderMuaChart = () => {
+    if (cmpEl('mode')?.value === 'years') return renderMuaCompare();
     const tbl = muaReportBox?.querySelector('table[data-r="table"]');
     const totalRow = tbl?.querySelector('tr:last-child');
     if (!muaCanvas || !totalRow) return;
