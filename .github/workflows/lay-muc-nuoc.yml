@@ -1,0 +1,24 @@
+name: Lay muc nuoc
+on:
+  schedule:
+    - cron: "20 23,6,9 * * *"   # 6h20, 13h20, 16h20 giờ Việt Nam
+  workflow_dispatch:
+    inputs:
+      chi_xem:
+        description: "Chỉ xem, không ghi"
+        type: boolean
+        default: true
+jobs:
+  lay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests==2.32.3 beautifulsoup4==4.12.3
+      - run: python lay_muc_nuoc.py
+        env:
+          BOT_EMAIL: ${{ secrets.BOT_EMAIL }}
+          BOT_PASSWORD: ${{ secrets.BOT_PASSWORD }}
+          CHI_XEM: ${{ inputs.chi_xem }}
