@@ -4002,6 +4002,48 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Xóa số liệu giờ máy của cả tháng (chỉ admin)
+  {
+    const v = views.gio;
+    v.button.insertAdjacentHTML('afterend', '<button type="button" id="btn-gio-delete-month" class="hidden px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-bold">Xóa số liệu tháng</button>');
+    const btn = v.el.querySelector('#btn-gio-delete-month');
+    const isAdmin = () => typeof cloudState !== 'undefined' && cloudState.role === 'admin';
+    const syncVisibility = () => btn.classList.toggle('hidden', !isAdmin() || v.button.classList.contains('hidden'));
+    new MutationObserver(syncVisibility).observe(v.button, { attributes: true, attributeFilter: ['class'] });
+    syncVisibility();
+
+    btn.addEventListener('click', async () => {
+      if (!isAdmin() || !fb?.auth.currentUser) return alert('Chỉ tài khoản admin được xóa.');
+      const picked = v.date.value;
+      if (!picked) return alert('Hãy chọn một ngày trong tháng cần xóa.');
+      const [y, m] = picked.split('-');
+      const label = `${m}/${y}`;
+      const prefix = `luongtai_main_gio_${y}-${m}-`;
+      btn.disabled = true;
+      try {
+        const snap = await fb.getDocs(fb.query(
+          fb.collection(fb.db, 'artifacts', 'luongtai_electric', 'public', 'data', 'reports'),
+          fb.where(fb.documentId(), '>=', prefix),
+          fb.where(fb.documentId(), '<=', `${prefix}31`)));
+        if (!snap.docs.length) return alert(`Tháng ${label} không có số liệu giờ máy.`);
+        const typed = prompt(`Sẽ xóa TOÀN BỘ giờ máy của tất cả trạm trong tháng ${label} (${snap.docs.length} ngày). Không khôi phục được.\n\nGõ ${label} để xác nhận:`);
+        if (typed === null) return;
+        if (typed.trim() !== label) return alert('Nhập không khớp, chưa xóa gì.');
+        const batch = fb.writeBatch(fb.db);
+        snap.docs.forEach(d => batch.delete(d.ref));
+        await batch.commit();
+        if (v.date.value.startsWith(`${y}-${m}-`)) { v.dirty.clear(); v.data = {}; fill('gio'); updatePumpRowVisibility(); }
+        pumpReport();
+        alert(`Đã xóa số liệu giờ máy tháng ${label}.`);
+      } catch (err) {
+        console.error(err);
+        alert('Không xóa được. Kiểm tra mạng và quyền tài khoản.');
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+
   const open = id => {
     currentTab = id;
     main.classList.toggle('hidden', id !== 'dien');
