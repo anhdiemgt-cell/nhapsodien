@@ -19,6 +19,8 @@ jobs:
       - run: pip install requests==2.32.3 beautifulsoup4==4.12.3
       - run: python lay_muc_nuoc.py
         env:
+          NAMDUONG_USER: ${{ secrets.NAMDUONG_USER }}
           BOT_EMAIL: ${{ secrets.BOT_EMAIL }}
           BOT_PASSWORD: ${{ secrets.BOT_PASSWORD }}
-          CHI_XEM: ${{ inputs.chi_xem }}
+          # lịch tự động chỉ ghi khi biến CHO_GHI = true
+          CHI_XEM: ${{ github.event_name == 'schedule' && vars.CHO_GHI != 'true' || inputs.chi_xem == true }}
