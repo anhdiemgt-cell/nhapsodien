@@ -3823,15 +3823,18 @@ document.addEventListener('DOMContentLoaded', () => {
         const col = pumpIndexMap.get(normStation(sheetName));
         if (col === undefined) { skipped.push(sheetName); continue; }
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: null });
-        let m = 0, y = 0;
+        let m = 0, y = 0, detailCol = 26; // mặc định cột AA
         for (const row of rows) {
+          // Có sheet ghi chi tiết ở cột khác (vd. cột B): tìm theo tiêu đề
+          const found = (row || []).findIndex(c => /chi tiết giờ máy/i.test(String(c ?? '').normalize('NFC')));
+          if (found >= 0) detailCol = found;
           const textA = String(row?.[0] ?? '').normalize('NFC').trim();
           const head = textA.match(/tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i);
           if (head) { m = Number(head[1]); y = Number(head[2]); continue; }
           const d = Number(textA);
           if (y !== py || !Number.isInteger(d) || d < 1 || d > new Date(y, m, 0).getDate()) continue;
           if ((scope !== 'year' && m !== pm) || (scope === 'day' && d !== pd)) continue;
-          const raw = row[26]; // Cột AA: Chi tiết giờ máy
+          const raw = row[detailCol];
           if (!String(raw ?? '').trim()) continue;
           const { list, ok } = splitIntervals(raw);
           if (!ok) { errors.push(`${sheetName} ngày ${d}/${m}: "${raw}"`); continue; }
