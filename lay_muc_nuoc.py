@@ -27,6 +27,8 @@ def parse(html):
                 break
             hours.append(h)
     if not hours:
+        if "MÃ SỐ" in soup.get_text().upper():
+            sys.exit("Trang nguồn đòi mã số: mã trong NAMDUONG_USER sai hoặc đã hết hạn.")
         sys.exit("Không tìm thấy dòng giờ: trang nguồn có cấu trúc khác.")
     out, found = {}, set()
     for tr, texts in rows:
@@ -44,10 +46,13 @@ def parse(html):
 
 def main():
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).date()
-    url = ("http://namduongbn.com/default.aspx?user=192100&pro=ketquado.namduong-xemtatca.xemtheogio"
+    url = (f"http://namduongbn.com/default.aspx?user={os.environ['NAMDUONG_USER'].strip()}&pro=ketquado.namduong-xemtatca.xemtheogio"
            f"&mode=view&id1={today:%d/%m/%Y}&id2=0")
-    res = requests.get(url, timeout=60)
-    res.raise_for_status()
+    try:  # không in URL ra log vì có mã số
+        res = requests.get(url, timeout=60)
+        res.raise_for_status()
+    except requests.RequestException as e:
+        sys.exit(f"Không tải được trang nguồn ({type(e).__name__}).")
     values = parse(res.text)
     print(today, "lấy được:", values)
     if os.getenv("CHI_XEM") == "true" or not values:
