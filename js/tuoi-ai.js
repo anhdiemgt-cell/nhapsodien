@@ -21,6 +21,7 @@ document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
         <input data-ha inputmode="decimal" placeholder="Số ha tưới thêm" class="${INPUT}">
       </div>
       <button type="button" data-save class="${BTN}">Lưu</button>
+      <div data-history class="pt-2"></div>
     </div>
     <details data-admin class="hidden bg-white rounded-2xl border border-slate-200 p-4">
       <summary class="font-bold cursor-pointer">Sửa kế hoạch (admin)</summary>
@@ -86,6 +87,18 @@ document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
     sel.innerHTML = plan.map(st => `<option value="${esc(st.id)}">${esc(st.name)}</option>`).join('');
     if (plan.some(st => st.id === keep)) sel.value = keep;
     showSaved();
+    renderHistory();
+  };
+  // Danh sách các lần đã nhập, mới nhất ở trên, mỗi dòng xóa được
+  const renderHistory = () => {
+    const rows = Object.entries(log).map(([key, ha]) => {
+      const cut = key.lastIndexOf('_'), id = key.slice(0, cut), date = key.slice(cut + 1);
+      return { key, date, ha: Number(ha) || 0, name: plan.find(st => st.id === id)?.name || 'Trạm đã xóa khỏi kế hoạch' };
+    }).sort((a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name));
+    $('[data-history]').innerHTML = !rows.length ? '' : `<p class="text-sm font-bold">Số liệu đã nhập</p>
+      <div style="max-height:260px;overflow-y:auto">${rows.map(r => `<div class="flex items-center justify-between gap-2 border-t border-slate-100 py-1 text-sm">
+        <span>${short(r.date)}/${r.date.slice(0, 4)} · ${esc(r.name)}: <strong>${fmt(r.ha)} ha</strong></span>
+        <button type="button" data-remove="${esc(r.key)}" class="px-2 py-1 font-bold text-red-600">Xóa</button></div>`).join('')}</div>`;
   };
   const showSaved = () => {
     const v = log[`${$('[data-station]').value}_${$('[data-date]').value}`];
@@ -169,10 +182,11 @@ document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
     }
   };
 
+  // Chỉ admin và tài khoản tonghop được nhập, xóa số liệu tưới ải
+  const canEnter = () => !!fb?.auth.currentUser && (cloudState.role === 'admin' || (fb.auth.currentUser.email || '').toLowerCase() === 'tonghop@luongtai.xn');
   const syncRole = () => {
-    const logged = !!fb?.auth.currentUser && /@luongtai\.xn$/i.test(fb.auth.currentUser.email || '');
-    $('[data-entry]').classList.toggle('hidden', !logged);
-    $('[data-admin]').classList.toggle('hidden', !(logged && cloudState.role === 'admin'));
+    $('[data-entry]').classList.toggle('hidden', !canEnter());
+    $('[data-admin]').classList.toggle('hidden', !(fb?.auth.currentUser && cloudState.role === 'admin'));
   };
   const connect = () => {
     if (!fb) return setTimeout(connect, 800);
@@ -199,6 +213,15 @@ document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
     const ha = num($('[data-ha]').value), date = $('[data-date]').value, id = $('[data-station]').value;
     if (!date || !(ha >= 0)) return showToast('Nhập ngày và số ha hợp lệ.', 'error');
     write({ log: { [`${id}_${date}`]: ha } }, 'Đã lưu diện tích trong ngày.');
+  });
+  $('[data-history]').addEventListener('click', async e => {
+    const key = e.target.dataset.remove;
+    if (!key || !confirm(`Xóa số ${fmt(Number(log[key]) || 0)} ha ngày ${short(key.slice(key.lastIndexOf('_') + 1))}?`)) return;
+    try {
+      await fb.updateDoc(docRef(), { [`log.${key}`]: fb.deleteField() });
+      $('[data-ha]').value = '';
+      showToast('Đã xóa số liệu.', 'success');
+    } catch (err) { console.error(err); showToast('Không xóa được. Kiểm tra mạng và quyền tài khoản.', 'error'); }
   });
   $('[data-add]').addEventListener('click', () => {
     plan = [...readPlan(), { id: 't' + Date.now(), name: '', area: 0, start: today(), end: today() }];
