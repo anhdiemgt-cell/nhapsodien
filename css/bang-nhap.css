@@ -1,0 +1,99 @@
+  /* Thanh menu đồng nhất */
+  body > nav {
+    background: #ffffff;
+    border-bottom: 1px solid #cbd5e1;
+    gap: 0.5rem;
+    padding: 0.625rem 0.75rem;
+  }
+  body > nav button {
+    border-radius: 8px;
+    height: 36px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 700;
+    border: 1px solid #cbd5e1;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+  body > nav button.bg-indigo-600 {
+    background: #1d4ed8 !important;
+    color: #ffffff !important;
+    border-color: #1e40af !important;
+  }
+
+  /* Khung 4 tab đầu mối đồng nhất với tab cục bộ */
+  section[data-view] > div,
+  section[data-view] .mt-4.bg-white {
+    border-color: #cbd5e1 !important;
+    border-radius: 12px !important;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important;
+  }
+  section[data-view] h2 {
+    background: #1e3a8a !important;
+    color: #ffffff !important;
+    font-size: 15px !important;
+    padding: 10px 14px !important;
+    border-radius: 8px !important;
+    letter-spacing: 0.01em;
+  }
+
+  /* Bảng & kích thước ô vừa phải */
+  main table,
+  section[data-view] table {
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  main th, main td,
+  section[data-view] th, section[data-view] td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 6px 8px !important;
+    min-height: 36px;
+    vertical-align: middle;
+  }
+  section[data-view] tr.bg-slate-100,
+  section[data-view] tr.bg-slate-100 > th {
+    background: #eff6ff !important;
+    color: #1e3a8a !important;
+    font-size: 12px;
+  }
+  section[data-view] tr.bg-amber-50 > * {
+    background: #fffbeb !important;
+    color: #92400e !important;
+    font-weight: 700;
+  }
+
+  /* Ô nhập liệu gọn, không bị vỡ bố cục */
+  section[data-view] input:not([type="date"]):not([type="time"]):not([type="number"]),
+  section[data-view] select {
+    height: 32px;
+    border-radius: 6px !important;
+    font-size: 13px;
+  }
+  section[data-view] input[data-key] {
+    width: 92px;
+    min-width: 84px;
+    text-align: right;
+  }
+  section[data-view="gio"] input[data-key] {
+    width: 108px;
+    min-width: 100px;
+    text-align: center;
+  }
+  section[data-view="sld"] input[data-key^="P"] {
+    width: 140px;
+    min-width: 130px;
+    text-align: left;
+  }
+
+  /* Nút trong các tab đồng nhất bo góc */
+  section[data-view] button {
+    background: #1d4ed8;
+    color: #ffffff;
+    height: 36px;
+    border-radius: 8px !important;
+    font-size: 13px;
+    font-weight: 700;
+  }
+  section[data-view] button:hover {
+    background: #1e40af;
+  }

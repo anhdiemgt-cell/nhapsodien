@@ -1,0 +1,33 @@
+    /* Giao diện gọn cho điện thoại; máy tính không đổi */
+    @media (max-width: 640px) {
+      header { position: static !important; }
+      header > div:first-child { padding: 10px 12px; gap: 8px; }
+      header h1 { font-size: 13px; }
+      header p { font-size: 11px; }
+      header > div:first-child > div:last-child { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 6px; }
+      header > div:first-child > div:last-child > :not(.hidden) { justify-content: center; min-width: 0; padding: 7px 8px; font-size: 12px; }
+      header select { max-width: 100%; min-width: 0; font-size: 12px !important; }
+
+      nav { display: grid !important; grid-template-columns: repeat(6, 1fr); gap: 6px !important; padding: 8px !important; position: sticky; top: 0; z-index: 30; }
+      nav > button { grid-column: span 2; font-size: 0 !important; padding: 8px 2px !important; }
+      nav > button:nth-child(-n+3) { grid-column: span 2; }
+      nav > button:nth-child(6)::after { content: "Tưới ải"; }
+      nav > button::after { font-size: 13px; }
+      nav > button:nth-child(1)::after { content: "Mực nước"; }
+      nav > button:nth-child(2)::after { content: "Lượng mưa"; }
+      nav > button:nth-child(3)::after { content: "Giờ bơm"; }
+      nav > button:nth-child(4)::after { content: "Điện đầu mối"; }
+      nav > button:nth-child(5)::after { content: "Điện cục bộ"; }
+
+      main { padding: 10px 8px !important; }
+      main .truncate { white-space: normal; overflow: visible; }
+      main .grid > div > div:has(> svg:only-child) { display: none; }
+      main section h3 { width: 100%; }
+      main section h3 ~ span { display: none; }
+      main section h3 ~ div.flex, main section div.flex:has(> select:first-child + select) { width: 100%; }
+      main section h3 ~ select, main section h3 ~ div.flex > select, main section div.flex:has(> select:first-child + select) > select { flex: 1 1 40%; min-width: 0; }
+      main table { font-size: 12px; }
+      input, select, textarea { font-size: 16px !important; }
+      nav ~ * table input { width: 4.5rem; }
+    }
+  

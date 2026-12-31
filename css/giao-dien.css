@@ -1,0 +1,36 @@
+    /* Tùy chỉnh thanh cuộn cho bảng dữ liệu */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #94a3b8;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #64748b;
+    }
+    /* Hiệu ứng nổi bật dòng khi đang sửa */
+    .editing-row {
+      background-color: #fef9c3 !important;
+      outline: 2px solid #eab308;
+    }
+    /* Cố định cột STT & Tên trạm khi cuộn ngang trên bảng lớn */
+    .sticky-col-1 {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+    .sticky-col-2 {
+      position: sticky;
+      left: 48px;
+      z-index: 10;
+    }
+    thead .sticky-col-1, thead .sticky-col-2 {
+      z-index: 30;
+    }
+  
