@@ -638,5 +638,19 @@
             calculate();
         })();
     </script>
+<script>
+/* Gọn phần chọn loại W thành một menu (các nút cũ được ẩn, vẫn xử lý như trước) */
+(() => {
+  const tabs = document.getElementById('wTabs');
+  const names = { ai: 'W ải – Tưới ải', duong: 'W dưỡng – Tưới dưỡng', ruaman: 'W rửa mặn – Thau chua', tieu: 'W tiêu – Tiêu úng', custom: 'W tùy chỉnh – Tự đặt tên' };
+  const menu = document.createElement('select');
+  menu.setAttribute('aria-label', 'Loại tổng lượng nước');
+  menu.className = 'w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-semibold';
+  menu.innerHTML = Object.entries(names).map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+  menu.addEventListener('change', () => tabs.querySelector(`[data-type="${menu.value}"]`).click());
+  tabs.before(menu);
+  tabs.style.display = 'none';
+})();
+</script>
 </body>
 </html>
