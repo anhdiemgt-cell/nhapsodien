@@ -652,5 +652,43 @@
   tabs.style.display = 'none';
 })();
 </script>
+<script>
+/* Xếp 8 ô thông số đầu vào thành 2 cột */
+(() => {
+  const ids = ['stationName', 'area', 'waterRate', 'eta', 'qPump', 'pumpCount', 'hoursPerDay', 'efficiency'];
+  const boxes = ids.map(id => document.querySelector(`label[for="${id}"]`)?.parentElement);
+  if (boxes.some(b => !b)) return;
+  const old = new Set(boxes.map(b => b.parentElement));
+  const grid = document.createElement('div');
+  grid.id = 'inputGrid';
+  boxes[0].parentElement.before(grid);
+  grid.append(...boxes);
+  old.forEach(o => { if (!o.children.length) o.remove(); });
+  document.head.insertAdjacentHTML('beforeend', `<style>
+    #inputGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    #inputGrid>div{display:flex;flex-direction:column;min-width:0;margin:0}
+    #inputGrid label{display:block;min-height:2.8em;font-size:13px}
+    #inputGrid input{width:100%;padding:8px 10px}
+  </style>`);
+})();
+</script>
+<script>
+/* Gộp lưu lượng và thời gian bơm vào ô Tổng lượng nước cần cấp */
+(() => {
+  const main = document.getElementById('kpiW').parentElement;
+  const rows = [document.getElementById('kpiQ').parentElement, document.getElementById('kpiDays').parentElement];
+  const olds = rows.map(r => r.parentElement);
+  const grid = document.createElement('div');
+  grid.style.cssText = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.35)';
+  rows.forEach(r => {
+    r.style.minWidth = '0';
+    r.querySelectorAll('p').forEach(p => { p.className = p.className.replace(/text-(slate|emerald)-\d+/g, 'text-white'); });
+    grid.appendChild(r);
+  });
+  main.appendChild(grid);
+  olds.forEach(o => o.remove());
+  main.parentElement.className = 'grid grid-cols-1 gap-3';
+})();
+</script>
 </body>
 </html>

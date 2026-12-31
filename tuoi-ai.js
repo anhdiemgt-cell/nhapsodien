@@ -221,7 +221,7 @@ document.addEventListener('DOMContentLoaded', () => setTimeout(() => {
     document.querySelectorAll('section[data-view]').forEach(el => el.classList.add('hidden'));
     [...nav.children].forEach(b => b.className = b === tab ? ON : OFF);
     page.classList.remove('hidden');
-    if (!frame.src) frame.src = 'tinh-dua-nuoc.html?v=2';
+    if (!frame.src) frame.src = 'tinh-dua-nuoc.html?v=4';
     connect(); syncRole(); render(); loadSummary();
   });
   nav.addEventListener('click', e => { const b = e.target.closest('button'); if (b && b !== tab) { page.classList.add('hidden'); tab.className = OFF; } });
